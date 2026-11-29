@@ -1,14 +1,12 @@
-@media (prefers-color-scheme: dark) {
-	:root {
-		--bg: #12100f;
-		--fg: #f6f3f1;
-		--muted: rgba(246, 243, 241, .48);
-		--line: rgba(246, 243, 241, .15);
-		--bubble: #26221f;
-		--bubble-fg: #f6f3f1;
-		--bubble-self: #ff21a2;
-		--bubble-self-fg: #ffffff;
-		--field: #1b1817;
-		--accent: #ff21a2;
-	}
+html.dark {
+	--bg: #12100f;
+	--fg: #f6f3f1;
+	--muted: rgba(246, 243, 241, .48);
+	--line: rgba(246, 243, 241, .15);
+	--bubble: #26221f;
+	--bubble-fg: #f6f3f1;
+	--bubble-self: #ff21a2;
+	--bubble-self-fg: #ffffff;
+	--field: #1b1817;
+	--accent: #ff21a2;
 }

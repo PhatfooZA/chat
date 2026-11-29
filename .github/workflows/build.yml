@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE_NAME: ghcr.io/phatfoooza/chat
+  IMAGE_NAME: ghcr.io/phatfooza/chat
 
 jobs:
   build:

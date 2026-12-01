@@ -13,6 +13,7 @@ var Chat = {
 	is_online: false,
 	is_typing: false,
 	last_sent_nick: null,
+	retried: false,
 
 	original_title: document.title,
 	new_title: "New messages...",
@@ -152,6 +153,14 @@ var Chat = {
 	send_event: function(){
 		var value = Chat.textarea.value.trim();
 		if(value == "") return;
+
+		// Change nickname
+		if(value === "/nick"){
+			Chat.textarea.value = '';
+			Chat.typing.update();
+			Chat.force_login("Change your nickname:", true);
+			return;
+		}
 
 		console.log("Send message.");
 
@@ -336,13 +345,38 @@ var Chat = {
 		}
 	},
 
-	force_login: function(fail){
-		if(typeof fail !== "undefined"){
+	force_login: function(fail, quiet){
+		var stored = sessionStorage.nick || localStorage.nick || "";
+
+		// Log in silently when the nick is already known and nothing was rejected
+		if(typeof fail === "undefined" && stored){
+			sessionStorage.nick = localStorage.nick = stored;
+			Chat.socket.emit("login", {
+				nick: stored
+			});
+			return;
+		}
+
+		// Nick may still be held by the previous connection on a quick refresh
+		if(fail && /already in chat/i.test(fail) && stored && !Chat.retried){
+			Chat.retried = true;
+			setTimeout(function(){
+				Chat.socket.emit("login", {
+					nick: stored
+				});
+			}, 800);
+			return;
+		}
+
+		if(typeof fail !== "undefined" && !quiet){
 			alert(fail);
 		}
 
-		var nick = prompt("Your nick:", sessionStorage.nick || localStorage.nick || "").trim();
-		if(typeof nick !== "undefined" && nick){
+		var answer = prompt("Your nick:", stored);
+		if(answer === null) return;
+
+		var nick = answer.trim();
+		if(nick){
 			sessionStorage.nick = localStorage.nick = nick;
 			Chat.socket.emit("login", {
 				nick: nick
@@ -411,6 +445,7 @@ var Chat = {
 		// Set green favicon
 		Chat.notif.favicon('green');
 		Chat.is_online = true;
+		Chat.retried = false;
 
 		document.getElementById('offline').style.display = "none";
 		Chat.msgs_list.innerText = '';

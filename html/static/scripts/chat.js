@@ -83,6 +83,28 @@ var Chat = {
 		(row || el).remove();
 	},
 
+	mention: function(html, onSelf){
+		var parts = html.split(/(<[^>]+>)/);
+		var out = "";
+
+		for(var i = 0; i < parts.length; i++){
+			if(parts[i].charAt(0) === "<"){
+				out += parts[i];
+				continue;
+			}
+
+			out += parts[i].replace(/@([\w.-]{2,})/g, function(all, name){
+				var mine = sessionStorage.nick && name.toLowerCase() === sessionStorage.nick.toLowerCase();
+				var bg = onSelf ? "rgba(255,255,255,.32)" : "rgba(255,33,162,.16)";
+				var style = "background:" + bg + ";border-radius:4px;padding:0 3px;cursor:pointer";
+				if(mine) style += ";font-weight:700;box-shadow:inset 0 -2px 0 rgba(255,33,162,.55)";
+				return '<span data-mention="' + name + '" style="' + style + '">@' + name + '</span>';
+			});
+		}
+
+		return out;
+	},
+
 	notif: {
 		enabled: true,
 
@@ -350,6 +372,7 @@ var Chat = {
 			c.style.cursor = 'pointer';
 			c.onclick = function(e){
 				if(e.target.tagName === 'A') return;
+				if(e.target.dataset && e.target.dataset.mention) return;
 				Chat.socket.emit("del-msg", r.id);
 			};
 		}
@@ -429,6 +452,9 @@ var Chat = {
 			if(typeof Emic !== 'undefined'){
 				text = Emic.replace(text);
 			}
+
+			// Mentions
+			text = Chat.mention(text, el.className.indexOf("out") > -1);
 
 			el.innerHTML = text;
 		}
@@ -640,6 +666,17 @@ var Chat = {
 			if(e.data && e.data.type === 'theme'){
 				Chat.recolor();
 			}
+		});
+
+		// Clicking a mention drops it into the composer
+		Chat.msgs_list.addEventListener('click', function(e){
+			var t = e.target.closest ? e.target.closest('[data-mention]') : null;
+			if(!t) return;
+
+			var v = Chat.textarea.value;
+			Chat.textarea.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + t.dataset.mention + ' ';
+			Chat.textarea.focus();
+			Chat.typing.update();
 		});
 
 		// Hide the pill once the reader reaches the bottom

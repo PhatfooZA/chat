@@ -354,6 +354,20 @@ var Chat = {
 			};
 		}
 
+		// /me action line
+		if(r.a){
+			var who = document.createElement('span');
+			who.textContent = r.f + ' ';
+			who.style.fontWeight = '600';
+			who.style.color = Chat.nick_color(r.f);
+			body.insertBefore(who, body.firstChild);
+			body.style.fontStyle = 'italic';
+			msg.style.background = 'transparent';
+			msg.style.padding = '0 4px';
+			prefix.style.display = 'none';
+			c.classList.remove('message-from-self');
+		}
+
 		// Prepend because flex-direction: column-reverse
 		Chat.msgs_list.prepend(c);
 

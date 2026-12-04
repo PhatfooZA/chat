@@ -76,6 +76,13 @@ var Chat = {
 		}
 	},
 
+	del: function(id){
+		var el = document.getElementById(id);
+		if(!el) return;
+		var row = el.closest('li');
+		(row || el).remove();
+	},
+
 	notif: {
 		enabled: true,
 
@@ -339,6 +346,12 @@ var Chat = {
 		c.appendChild(li);
 		if (fromSelf){
 			c.classList.add('message-from-self');
+			c.title = 'Click to delete';
+			c.style.cursor = 'pointer';
+			c.onclick = function(e){
+				if(e.target.tagName === 'A') return;
+				Chat.socket.emit("del-msg", r.id);
+			};
 		}
 
 		// Prepend because flex-direction: column-reverse
@@ -648,6 +661,8 @@ var Chat = {
 		Chat.socket.on("force-login", Chat.force_login);
 		Chat.socket.on("typing", Chat.typing.event);
 		Chat.socket.on("new-msg", Chat.new_msg);
+
+		Chat.socket.on("del-msg", Chat.del);
 
 		Chat.socket.on("previous-msg", Chat.user.previous_messages)
 		Chat.socket.on("start", Chat.user.start);

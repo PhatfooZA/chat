@@ -25,6 +25,37 @@ var Chat = {
 		}, 0)
 	},
 
+	near_bottom: function(){
+		var last = Chat.msgs_list.firstElementChild;
+		if(!last) return true;
+		var a = last.getBoundingClientRect();
+		var b = Chat.chat_box.getBoundingClientRect();
+		return a.bottom <= b.bottom + 60;
+	},
+
+	pill: function(show){
+		var el = document.getElementById('new-pill');
+
+		if(!show){
+			if(el) el.remove();
+			return;
+		}
+
+		if(el) return;
+
+		el = document.createElement('button');
+		el.id = 'new-pill';
+		el.type = 'button';
+		el.textContent = 'New messages \u2193';
+		el.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:10;padding:7px 14px;border-radius:99px;border:0;background:#ff21a2;color:#fff;font:600 11px/1 Syne,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)';
+		el.onclick = function(){
+			Chat.pill(false);
+			Chat.scroll();
+		};
+
+		Chat.chat_box.appendChild(el);
+	},
+
 	notif: {
 		enabled: true,
 
@@ -241,6 +272,7 @@ var Chat = {
 	new_msg: function(r){
 		console.log("New message.");
 		const fromSelf = sessionStorage.nick == r.f;
+		const stick = Chat.loading_history || fromSelf || Chat.near_bottom();
 
 		// Notify user
 		try { Chat.notif.create(r.f, r.m); } catch (e) {}
@@ -271,6 +303,14 @@ var Chat = {
 
 		li.appendChild(msg);
 
+		// Timestamp
+		if(r.t){
+			var suffix = document.createElement('span');
+			suffix.className = 'suffix';
+			suffix.textContent = new Date(r.t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+			li.appendChild(suffix);
+		}
+
 		var c = document.createElement('li');
 		c.appendChild(li);
 		if (fromSelf){
@@ -280,8 +320,13 @@ var Chat = {
 		// Prepend because flex-direction: column-reverse
 		Chat.msgs_list.prepend(c);
 
-		// Scroll to new message
-		Chat.scroll();
+		// Only jump down if the reader is already at the bottom
+		if(stick){
+			Chat.pill(false);
+			Chat.scroll();
+		} else {
+			Chat.pill(true);
+		}
 
 		// Tell the embedding page so it can badge a collapsed card
 		if(!Chat.loading_history){
@@ -480,6 +525,8 @@ var Chat = {
 		Chat.users.innerText = '';
 		Chat.last_sent_nick = '';
 
+		Chat.pill(false);
+
 		// force user to login
 		Chat.force_login();
 	},
@@ -493,6 +540,7 @@ var Chat = {
 		Chat.msgs_list.innerText = '';
 		Chat.typing_list.innerText = '';
 		Chat.users.innerText = '';
+		Chat.pill(false);
 	},
 
 	init: function(socket){
@@ -531,6 +579,13 @@ var Chat = {
 		window.addEventListener('blur', function(){
 			Chat.is_focused = false;
 		});
+
+		// Hide the pill once the reader reaches the bottom
+		Chat.chat_box.addEventListener('scroll', function(){
+			if(Chat.near_bottom()){
+				Chat.pill(false);
+			}
+		}, { passive: true });
 
 		// On click send message
 		Chat.send_btn.onclick = Chat.send_event;

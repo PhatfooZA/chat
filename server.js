@@ -84,6 +84,12 @@ io.sockets.on("connection", function(socket){
 			"t": Date.now()
 		}
 
+		// /me action line
+		if(msg.m && typeof msg.m.text === "string" && msg.m.text.indexOf("/me ") === 0){
+			msg.m.text = msg.m.text.slice(4);
+			msg.a = true;
+		}
+
 		messageCache.push(msg);
 		if(messageCache.length > cache_size){
 			messageCache.shift(); // Remove the oldest message

@@ -37,6 +37,7 @@ var Chat = {
 
 		active: undefined,
 		msgs: 0,
+		asked: false,
 
 		// Beep notification
 		beep: undefined,
@@ -86,49 +87,58 @@ var Chat = {
 			Chat.notif.msgs++;
 
 			// Create new ttout, if there is not any
-			Chat.notif.favicon('blue');
+			try { Chat.notif.favicon('blue'); } catch (e) {}
 			document.title = '(' + Chat.notif.msgs + ') ' + Chat.new_title;
 
 			if(typeof Chat.notif.ttout === "undefined"){
 				Chat.notif.ttout = setInterval(function(){
 					if(document.title == Chat.original_title){
-						Chat.notif.favicon('blue');
+						try { Chat.notif.favicon('blue'); } catch (e) {}
 						document.title = '(' + Chat.notif.msgs + ') ' + Chat.new_title;
 					} else {
-						Chat.notif.favicon('green');
+						try { Chat.notif.favicon('green'); } catch (e) {}
 						document.title = Chat.original_title;
 					}
 				}, 1500);
 			}
 
-			// Do beep
-			Chat.notif.beep.playclip();
+			// No beep for history, otherwise joining fires one per cached message
+			if(!Chat.loading_history && Chat.notif.beep){
+				try { Chat.notif.beep.playclip(); } catch (e) {}
+			}
 
-			// If are'nt allowed notifications
-			if(Notification.permission !== "granted"){
-				Notification.requestPermission();
+			// Not every browser context has the Notification API
+			if(typeof Notification === "undefined"){
 				return;
 			}
 
-			// Clear notification
-			Chat.notif.clear();
+			try {
+				if(Notification.permission !== "granted"){
+					if(!Chat.notif.asked){
+						Chat.notif.asked = true;
+						Notification.requestPermission();
+					}
+					return;
+				}
 
-			// Strip tags
-			from = from.replace(/(<([^>]+)>)/ig, "");
-			message = message.text?.replace(/(<([^>]+)>)/ig, "");
+				Chat.notif.clear();
 
-			// Create new notification
-			Chat.notif.active = new Notification(from, {
-				icon: 'static/images/favicon-blue.png',
-				//timeout: 10,
-				body: message,
-			});
+				// Strip tags
+				from = from.replace(/(<([^>]+)>)/ig, "");
+				var body = (message && typeof message.text === "string")
+					? message.text.replace(/(<([^>]+)>)/ig, "")
+					: "";
 
-			// On click, focus this window
-			Chat.notif.active.onclick = function(){
-				parent.focus();
-				window.focus();
-			};
+				Chat.notif.active = new Notification(from, {
+					icon: 'static/images/favicon-blue.png',
+					body: body,
+				});
+
+				Chat.notif.active.onclick = function(){
+					parent.focus();
+					window.focus();
+				};
+			} catch (e) {}
 		},
 
 		// Clear notification
@@ -233,7 +243,7 @@ var Chat = {
 		const fromSelf = sessionStorage.nick == r.f;
 
 		// Notify user
-		Chat.notif.create(r.f, r.m);
+		try { Chat.notif.create(r.f, r.m); } catch (e) {}
 
 		var li = document.createElement('div');
 		li.id = r.id;

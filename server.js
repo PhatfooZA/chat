@@ -80,7 +80,8 @@ io.sockets.on("connection", function(socket){
 		const msg = {
 			"f": nick,
 			"m": data.m,
-			"id": "msg_" + (msg_id++)
+			"id": "msg_" + (msg_id++),
+			"t": Date.now()
 		}
 
 		messageCache.push(msg);

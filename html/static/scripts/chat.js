@@ -14,6 +14,7 @@ var Chat = {
 	is_typing: false,
 	last_sent_nick: null,
 	retried: false,
+	loading_history: false,
 
 	original_title: document.title,
 	new_title: "New messages...",
@@ -271,6 +272,20 @@ var Chat = {
 
 		// Scroll to new message
 		Chat.scroll();
+
+		// Tell the embedding page so it can badge a collapsed card
+		if(!Chat.loading_history){
+			try {
+				var preview = "";
+				if(r.m && typeof r.m.text === "string") preview = r.m.text;
+				else if(r.m && r.m.name) preview = r.m.name;
+				window.parent.postMessage({
+					type: "msg",
+					from: r.f,
+					preview: preview.slice(0, 80)
+				}, "*");
+			} catch (e) {}
+		}
 	},
 
 	append_msg: function(el, msg){
@@ -410,9 +425,11 @@ var Chat = {
 		previous_messages: function(data){
 			console.log(`msgs: ${data}`)
 
+			Chat.loading_history = true;
 			data.msgs.forEach(element => {
 				Chat.new_msg(element)
 			});
+			Chat.loading_history = false;
 		},
 
 		// User joined room

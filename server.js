@@ -95,6 +95,18 @@ io.sockets.on("connection", function(socket){
 		console.log("User %s sent message.", nick.replace(/(<([^>]+)>)/ig, ""));
 	});
 
+	socket.on("del-msg", function(id){
+		if(nick == null) return;
+
+		for(var i = 0; i < messageCache.length; i++){
+			if(messageCache[i].id === id && messageCache[i].f === nick){
+				messageCache.splice(i, 1);
+				io.to("main").emit("del-msg", id);
+				return;
+			}
+		}
+	});
+
 	socket.on("typing", function(typing){
 		// Only logged in users
 		if(nick != null){

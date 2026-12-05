@@ -103,6 +103,10 @@ io.sockets.on("connection", function(socket){
 		console.log("User %s sent message.", nick.replace(/(<([^>]+)>)/ig, ""));
 	});
 
+	socket.on("check-key", function(key){
+		socket.emit(admin_key !== "" && key === admin_key ? "key-ok" : "bad-key");
+	});
+
 	socket.on("del-msg", function(data){
 		if(nick == null || !data || !data.id){
 			return;

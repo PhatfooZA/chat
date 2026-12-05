@@ -83,6 +83,25 @@ var Chat = {
 		(row || el).remove();
 	},
 
+	remove: function(id, other){
+		if(!other){
+			Chat.socket.emit("del-msg", { id: id });
+			return;
+		}
+
+		var key = "";
+		try { key = localStorage.getItem('chat-key') || ""; } catch (e) {}
+
+		if(!key){
+			var answer = prompt("Admin key:");
+			if(!answer) return;
+			key = answer.trim();
+			try { localStorage.setItem('chat-key', key); } catch (e) {}
+		}
+
+		Chat.socket.emit("del-msg", { id: id, key: key });
+	},
+
 	view: function(src){
 		var box = document.createElement('div');
 		box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out';
@@ -503,16 +522,31 @@ var Chat = {
 
 		var c = document.createElement('li');
 		c.appendChild(li);
+
+		c.style.position = 'relative';
+		c.style.cursor = 'pointer';
+		c.title = fromSelf ? 'Click to delete' : 'Click to delete (admin key)';
+		c.onclick = function(e){
+			if(e.target.closest && e.target.closest('a')) return;
+			if(e.target.tagName === 'IMG') return;
+			if(e.target.tagName === 'BUTTON') return;
+			if(e.target.dataset && e.target.dataset.mention) return;
+			Chat.remove(r.id, !fromSelf);
+		};
+
 		if (fromSelf){
 			c.classList.add('message-from-self');
-			c.title = 'Click to delete';
-			c.style.cursor = 'pointer';
-			c.onclick = function(e){
-				if(e.target.closest && e.target.closest('a')) return;
-				if(e.target.tagName === 'IMG') return;
-				if(e.target.dataset && e.target.dataset.mention) return;
-				Chat.socket.emit("del-msg", r.id);
+
+			var x = document.createElement('button');
+			x.type = 'button';
+			x.textContent = '\u00d7';
+			x.title = 'Delete';
+			x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1 sans-serif;cursor:pointer;z-index:2';
+			x.onclick = function(e){
+				e.stopPropagation();
+				Chat.remove(r.id, false);
 			};
+			c.appendChild(x);
 		}
 
 		// /me action line
@@ -900,6 +934,11 @@ var Chat = {
 
 		Chat.socket.on("del-msg", Chat.del);
 
+		Chat.socket.on("bad-key", function(){
+			alert("Wrong admin key.");
+			try { localStorage.removeItem('chat-key'); } catch (e) {}
+		});
+
 		Chat.socket.on("previous-msg", Chat.user.previous_messages)
 		Chat.socket.on("start", Chat.user.start);
 		Chat.socket.on("ue", Chat.user.enter);
@@ -907,7 +946,7 @@ var Chat = {
 
 		var dropZone = document.getElementsByTagName("body")[0];
 
-		// Optional. Show the copy icon when dragging over. Seems to only work for chrome.
+		// Optional. Show the copy icon when dragging over. Seems to only work on chrome.
 		dropZone.addEventListener('dragover', function(e){
 			e.stopPropagation();
 			e.preventDefault();

@@ -113,12 +113,47 @@ var Chat = {
 	},
 
 	upload: function(file){
-		if(!file || !file.type || !file.type.match(/^image\//)){
+		if(!file || !file.type){
 			return;
 		}
 
+		var isImage = file.type.match(/^image\//);
+		var isGif = file.type === "image/gif";
+		var isPdf = file.type === "application/pdf";
+
+		if(!isImage && !isPdf){
+			return;
+		}
+
+		// GIFs keep their animation and PDFs stay as they are
+		if(isGif || isPdf){
+			if(file.size > 5242880){
+				alert("Max size for GIFs and PDFs is 5MB");
+				return;
+			}
+
+			Chat.status("Sending\u2026");
+
+			var raw = new FileReader();
+
+			raw.onload = function(){
+				Chat.send_msg({
+					type: file.type,
+					name: file.name,
+					url: raw.result
+				});
+				Chat.status("");
+			};
+
+			raw.onerror = function(){ Chat.status(""); };
+			raw.readAsDataURL(file);
+
+			return;
+		}
+
+		// Still images are downscaled
 		if(file.size > 10485760){
-			alert("Max size of file is 10MB");
+			alert("Max size for images is 10MB");
 			return;
 		}
 
@@ -756,7 +791,7 @@ var Chat = {
 
 		var picker = document.createElement('input');
 		picker.type = 'file';
-		picker.accept = 'image/*';
+		picker.accept = 'image/*,application/pdf';
 		picker.multiple = true;
 		picker.style.display = 'none';
 		picker.onchange = function(){
@@ -768,7 +803,7 @@ var Chat = {
 
 		var attach = document.createElement('button');
 		attach.type = 'button';
-		attach.title = 'Send an image';
+		attach.title = 'Send an image or PDF';
 		attach.textContent = '\ud83d\udcce';
 		attach.style.cssText = 'order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px';
 		attach.onclick = function(){ picker.click(); };

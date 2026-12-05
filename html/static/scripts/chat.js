@@ -452,6 +452,24 @@ var Chat = {
 
 		li.appendChild(msg);
 
+		// Images sit without a bubble, capped in height, and open full size
+		var pic = body.querySelector('img');
+		if(pic){
+			pic.style.display = 'block';
+			pic.style.maxHeight = '260px';
+			pic.style.maxWidth = '100%';
+			pic.style.borderRadius = '10px';
+
+			var wrap = document.createElement('a');
+			wrap.href = pic.src;
+			wrap.target = '_blank';
+			pic.parentNode.insertBefore(wrap, pic);
+			wrap.appendChild(pic);
+
+			msg.style.background = 'transparent';
+			msg.style.padding = '0';
+		}
+
 		// Timestamp
 		if(r.t){
 			var suffix = document.createElement('span');

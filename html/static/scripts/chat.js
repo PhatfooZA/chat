@@ -109,18 +109,23 @@ var Chat = {
 	mark: function(row){
 		if(row.querySelector('button.del')) return;
 
+		// Pin the button to the bubble itself, not the full-width row
+		var host = row.querySelector('.message') || row;
+
 		var x = document.createElement('button');
 		x.type = 'button';
 		x.className = 'del';
 		x.textContent = '\u00d7';
 		x.title = 'Delete';
-		x.style.cssText = 'position:absolute;top:-7px;right:-6px;width:19px;height:19px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 sans-serif;cursor:pointer;z-index:2';
+		x.style.cssText = 'position:absolute;top:-7px;right:-7px;width:19px;height:19px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 sans-serif;cursor:pointer;z-index:3';
 		x.onclick = function(e){
 			e.stopPropagation();
 			Chat.act(row.dataset.msg, row.dataset.own === "1");
 		};
 
-		row.appendChild(x);
+		host.style.position = 'relative';
+		host.style.overflow = 'visible';
+		host.appendChild(x);
 	},
 
 	setAdmin: function(on){

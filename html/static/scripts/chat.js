@@ -764,20 +764,34 @@ var Chat = {
 	},
 
 	user: {
-		objects: {},
+		list: [],
+
+		render: function(){
+			Chat.users.innerText = '';
+
+			var max = 4;
+			var many = Chat.user.list.length > max;
+			var show = many ? [Chat.user.list.length + " online"] : Chat.user.list;
+
+			for(var i = 0; i < show.length; i++){
+				var li = document.createElement('li');
+				li.innerText = show[i];
+
+				if(!many){
+					li.dataset.nick = show[i];
+					li.style.color = Chat.nick_color(show[i]);
+				}
+
+				Chat.users.appendChild(li);
+			}
+
+			Chat.users.title = Chat.user.list.join(", ");
+		},
 
 		// Load all users
 		start: function(r){
-			Chat.users.innerText = '';
-
-			for(var user in r.users){
-				var nick = document.createElement('li');
-				nick.innerText = r.users[user];
-				nick.dataset.nick = r.users[user];
-				nick.style.color = Chat.nick_color(r.users[user]);
-				Chat.users.appendChild(nick);
-				Chat.user.objects[r.users[user]] = nick;
-			}
+			Chat.user.list = r.users.slice();
+			Chat.user.render();
 		},
 
 		previous_messages: function(data){
@@ -794,12 +808,8 @@ var Chat = {
 		enter: function(r){
 			console.log("User " + r.nick + " joined.");
 
-			var nick = document.createElement('li');
-			nick.innerText = r.nick;
-			nick.dataset.nick = r.nick;
-			nick.style.color = Chat.nick_color(r.nick);
-			Chat.users.appendChild(nick);
-			Chat.user.objects[r.nick] = nick;
+			Chat.user.list.push(r.nick);
+			Chat.user.render();
 		},
 
 		// User left room
@@ -809,12 +819,11 @@ var Chat = {
 			// Is not typing
 			Chat.typing.remove(r.nick);
 
-			// Remove user
-			if(Chat.user.objects.hasOwnProperty(r.nick)){
-				var element = Chat.user.objects[r.nick];
-				element.parentNode.removeChild(element);
-				delete Chat.user.objects[r.nick];
-			}
+			Chat.user.list = Chat.user.list.filter(function(n){
+				return n !== r.nick;
+			});
+
+			Chat.user.render();
 		}
 	},
 
@@ -830,6 +839,7 @@ var Chat = {
 		Chat.users.innerText = '';
 		Chat.last_sent_nick = '';
 
+		Chat.user.list = [];
 		Chat.pill(false);
 
 		// force user to login
@@ -845,6 +855,7 @@ var Chat = {
 		Chat.msgs_list.innerText = '';
 		Chat.typing_list.innerText = '';
 		Chat.users.innerText = '';
+		Chat.user.list = [];
 		Chat.pill(false);
 	},
 

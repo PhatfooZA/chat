@@ -83,6 +83,30 @@ var Chat = {
 		(row || el).remove();
 	},
 
+	view: function(src){
+		var box = document.createElement('div');
+		box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out';
+
+		var img = document.createElement('img');
+		img.src = src;
+		img.style.cssText = 'max-width:94vw;max-height:92vh;border-radius:8px;background:#fff';
+
+		box.appendChild(img);
+		document.body.appendChild(box);
+
+		function close(){
+			box.remove();
+			document.removeEventListener('keydown', esc);
+		}
+
+		function esc(e){
+			if(e.key === 'Escape') close();
+		}
+
+		box.onclick = close;
+		document.addEventListener('keydown', esc);
+	},
+
 	mention: function(html, onSelf){
 		var parts = html.split(/(<[^>]+>)/);
 		var out = "";
@@ -452,19 +476,18 @@ var Chat = {
 
 		li.appendChild(msg);
 
-		// Images sit without a bubble, capped in height, and open full size
+		// Images sit without a bubble and open in a lightbox
 		var pic = body.querySelector('img');
 		if(pic){
 			pic.style.display = 'block';
 			pic.style.maxHeight = '260px';
 			pic.style.maxWidth = '100%';
 			pic.style.borderRadius = '10px';
-
-			var wrap = document.createElement('a');
-			wrap.href = pic.src;
-			wrap.target = '_blank';
-			pic.parentNode.insertBefore(wrap, pic);
-			wrap.appendChild(pic);
+			pic.style.cursor = 'zoom-in';
+			pic.onclick = function(e){
+				e.stopPropagation();
+				Chat.view(pic.src);
+			};
 
 			msg.style.background = 'transparent';
 			msg.style.padding = '0';
@@ -486,6 +509,7 @@ var Chat = {
 			c.style.cursor = 'pointer';
 			c.onclick = function(e){
 				if(e.target.closest && e.target.closest('a')) return;
+				if(e.target.tagName === 'IMG') return;
 				if(e.target.dataset && e.target.dataset.mention) return;
 				Chat.socket.emit("del-msg", r.id);
 			};

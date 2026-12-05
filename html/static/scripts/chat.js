@@ -17,6 +17,9 @@ var Chat = {
 	loading_history: false,
 	admin: false,
 	pending: "",
+	reply: null,
+
+	sugg: { open: false, items: [], idx: 0, start: 0 },
 
 	original_title: document.title,
 	new_title: "New messages...",
@@ -109,8 +112,6 @@ var Chat = {
 		};
 
 		row.appendChild(x);
-		row.style.cursor = 'pointer';
-		row.title = 'Click to delete';
 	},
 
 	setAdmin: function(on){
@@ -132,10 +133,141 @@ var Chat = {
 			if(row.dataset.own !== "1"){
 				var x = row.querySelector('button.del');
 				if(x) x.remove();
-				row.style.cursor = '';
-				row.title = '';
 			}
 		}
+	},
+
+	snippet: function(m){
+		if(!m) return "";
+		if(typeof m.text === "string") return m.text.slice(0, 120);
+		if(m.name) return m.name;
+		return "";
+	},
+
+	setReply: function(r){
+		Chat.reply = { i: r.id, n: r.f, x: Chat.snippet(r.m) };
+
+		var bar = document.getElementById('reply-bar');
+		if(!bar) return;
+
+		bar.textContent = '';
+
+		var t = document.createElement('span');
+		t.textContent = 'Replying to ' + r.f + ': ' + Chat.reply.x;
+		t.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+
+		var x = document.createElement('button');
+		x.type = 'button';
+		x.textContent = '\u00d7';
+		x.style.cssText = 'border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 4px';
+		x.onclick = function(){ Chat.clearReply(); };
+
+		bar.appendChild(t);
+		bar.appendChild(x);
+		bar.style.display = 'flex';
+
+		Chat.textarea.focus();
+	},
+
+	clearReply: function(){
+		Chat.reply = null;
+		var bar = document.getElementById('reply-bar');
+		if(bar) bar.style.display = 'none';
+	},
+
+	suggest: function(){
+		var el = Chat.textarea;
+		var pos = el.selectionStart;
+		var before = el.value.slice(0, pos);
+		var m = before.match(/(^|\s)@([\w.-]{0,30})$/);
+
+		if(!m){
+			Chat.closeSugg();
+			return;
+		}
+
+		var frag = m[2].toLowerCase();
+		var me = (sessionStorage.nick || "").toLowerCase();
+
+		var hits = Chat.user.list.filter(function(n){
+			var low = n.toLowerCase();
+			return low !== me && low.indexOf(frag) === 0;
+		}).slice(0, 6);
+
+		if(!hits.length){
+			Chat.closeSugg();
+			return;
+		}
+
+		Chat.sugg.items = hits;
+		Chat.sugg.idx = 0;
+		Chat.sugg.start = pos - m[2].length - 1;
+		Chat.sugg.open = true;
+
+		Chat.drawSugg();
+	},
+
+	drawSugg: function(){
+		var box = document.getElementById('sugg');
+		if(!box) return;
+
+		box.textContent = '';
+
+		for(var i = 0; i < Chat.sugg.items.length; i++){
+			var b = document.createElement('button');
+			b.type = 'button';
+			b.textContent = '@' + Chat.sugg.items[i];
+			b.style.cssText = 'text-align:left;border:0;border-radius:8px;padding:6px 9px;background:' +
+				(i === Chat.sugg.idx ? 'var(--bubble)' : 'transparent') +
+				';color:' + Chat.nick_color(Chat.sugg.items[i]) +
+				';font:600 13px/1.2 Syne,sans-serif;cursor:pointer';
+
+			b.onmousedown = (function(n){
+				return function(e){
+					e.preventDefault();
+					Chat.takeSugg(n);
+				};
+			})(i);
+
+			box.appendChild(b);
+		}
+
+		box.style.display = 'flex';
+	},
+
+	moveSugg: function(d){
+		var n = Chat.sugg.items.length;
+		if(!n) return;
+		Chat.sugg.idx = (Chat.sugg.idx + d + n) % n;
+		Chat.drawSugg();
+	},
+
+	takeSugg: function(i){
+		if(typeof i === "number"){
+			Chat.sugg.idx = i;
+		}
+
+		var nick = Chat.sugg.items[Chat.sugg.idx];
+		if(!nick) return;
+
+		var el = Chat.textarea;
+		var pos = el.selectionStart;
+
+		el.value = el.value.slice(0, Chat.sugg.start) + "@" + nick + " " + el.value.slice(pos);
+
+		var at = Chat.sugg.start + nick.length + 2;
+		el.setSelectionRange(at, at);
+		el.focus();
+
+		Chat.closeSugg();
+	},
+
+	closeSugg: function(){
+		Chat.sugg.open = false;
+		Chat.sugg.items = [];
+
+		var box = document.getElementById('sugg');
+		if(box) box.style.display = 'none';
 	},
 
 	view: function(src){
@@ -411,9 +543,14 @@ var Chat = {
 	},
 
 	send_msg: function(text){
-		Chat.socket.emit("send-msg", {
-			m: text
-		});
+		var payload = { m: text };
+
+		if(Chat.reply){
+			payload.reply = { i: Chat.reply.i, n: Chat.reply.n, x: Chat.reply.x };
+		}
+
+		Chat.socket.emit("send-msg", payload);
+		Chat.clearReply();
 	},
 
 	send_event: function(){
@@ -540,6 +677,19 @@ var Chat = {
 			Chat.last_sent_nick = r.f;
 		}
 
+		// Quoted message
+		if(r.rq && r.rq.i){
+			var q = document.createElement('div');
+			q.textContent = (r.rq.n || '') + ': ' + (r.rq.x || '');
+			q.style.cssText = 'font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer';
+			q.onclick = function(e){
+				e.stopPropagation();
+				var orig = document.getElementById(r.rq.i);
+				if(orig) orig.scrollIntoView({ block: 'center' });
+			};
+			li.appendChild(q);
+		}
+
 		var msg = document.createElement('div');
 		msg.className = 'message';
 
@@ -580,6 +730,8 @@ var Chat = {
 		c.appendChild(li);
 
 		c.style.position = 'relative';
+		c.style.cursor = 'pointer';
+		c.title = 'Click to reply';
 		c.dataset.msg = r.id;
 		c.dataset.own = fromSelf ? "1" : "0";
 		c.onclick = function(e){
@@ -587,7 +739,7 @@ var Chat = {
 			if(e.target.tagName === 'IMG') return;
 			if(e.target.tagName === 'BUTTON') return;
 			if(e.target.dataset && e.target.dataset.mention) return;
-			Chat.act(r.id, fromSelf);
+			Chat.setReply(r);
 		};
 
 		if (fromSelf){
@@ -841,6 +993,8 @@ var Chat = {
 
 		Chat.user.list = [];
 		Chat.pill(false);
+		Chat.clearReply();
+		Chat.closeSugg();
 
 		// force user to login
 		Chat.force_login();
@@ -857,6 +1011,7 @@ var Chat = {
 		Chat.users.innerText = '';
 		Chat.user.list = [];
 		Chat.pill(false);
+		Chat.closeSugg();
 	},
 
 	init: function(socket){
@@ -925,8 +1080,16 @@ var Chat = {
 			}
 		}, { passive: true });
 
-		// Attach button, status and admin flag
+		// Composer extras
 		var form = Chat.textarea.parentNode;
+
+		var reply = document.createElement('div');
+		reply.id = 'reply-bar';
+		reply.style.cssText = 'order:0;flex:1 1 100%;display:none;align-items:center;gap:6px;font-size:11px;color:var(--muted);padding:0 2px 8px';
+
+		var sugg = document.createElement('div');
+		sugg.id = 'sugg';
+		sugg.style.cssText = 'order:0;flex:1 1 100%;display:none;flex-direction:column;gap:2px;max-height:150px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:4px;background:var(--bg);margin-bottom:8px';
 
 		var status = document.createElement('span');
 		status.id = 'up-status';
@@ -935,124 +1098,4 @@ var Chat = {
 		var flag = document.createElement('span');
 		flag.id = 'admin-flag';
 		flag.textContent = 'admin';
-		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
-
-		var picker = document.createElement('input');
-		picker.type = 'file';
-		picker.accept = 'image/*,application/pdf';
-		picker.multiple = true;
-		picker.style.display = 'none';
-		picker.onchange = function(){
-			for(var i = 0; i < picker.files.length; i++){
-				Chat.upload(picker.files[i]);
-			}
-			picker.value = '';
-		};
-
-		var attach = document.createElement('button');
-		attach.type = 'button';
-		attach.title = 'Send an image or PDF';
-		attach.textContent = '\ud83d\udcce';
-		attach.style.cssText = 'order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px';
-		attach.onclick = function(){ picker.click(); };
-
-		form.insertBefore(status, Chat.textarea.nextSibling);
-		form.insertBefore(flag, status);
-		form.insertBefore(attach, flag);
-		form.insertBefore(picker, attach);
-
-		// Paste an image straight into the composer
-		Chat.textarea.addEventListener('paste', function(e){
-			var items = e.clipboardData && e.clipboardData.files;
-			if(!items || !items.length) return;
-
-			for(var i = 0; i < items.length; i++){
-				if(items[i].type && items[i].type.match(/^image\//)){
-					e.preventDefault();
-					Chat.upload(items[i]);
-				}
-			}
-		});
-
-		// On click send message
-		Chat.send_btn.onclick = Chat.send_event;
-
-		// On enter send message
-		Chat.textarea.onkeydown = function(e){
-			var key = e.keyCode || window.event.keyCode;
-
-			// If the user has pressed enter
-			if(key === 13){
-				Chat.send_event();
-				return false;
-			}
-
-			return true;
-		};
-
-		// Check if is user typing
-		Chat.textarea.onkeyup = Chat.typing.update;
-
-		// On socket events
-		Chat.socket.on("connect", Chat.connect);
-		Chat.socket.on("disconnect", Chat.disconnect);
-
-		Chat.socket.on("force-login", Chat.force_login);
-		Chat.socket.on("typing", Chat.typing.event);
-		Chat.socket.on("new-msg", Chat.new_msg);
-
-		Chat.socket.on("del-msg", Chat.del);
-
-		Chat.socket.on("key-ok", function(){
-			try { localStorage.setItem('chat-key', Chat.pending || ""); } catch (e) {}
-			Chat.pending = "";
-			Chat.setAdmin(true);
-		});
-
-		Chat.socket.on("bad-key", function(){
-			alert("Wrong admin key.");
-			Chat.pending = "";
-			try { localStorage.removeItem('chat-key'); } catch (e) {}
-			Chat.setAdmin(false);
-		});
-
-		Chat.socket.on("previous-msg", Chat.user.previous_messages)
-		Chat.socket.on("start", Chat.user.start);
-		Chat.socket.on("ue", Chat.user.enter);
-		Chat.socket.on("ul", Chat.user.leave);
-
-		var dropZone = document.getElementsByTagName("body")[0];
-
-		// Optional. Show the copy icon when dragging over. Seems to only work on chrome.
-		dropZone.addEventListener('dragover', function(e){
-			e.stopPropagation();
-			e.preventDefault();
-
-			e.dataTransfer.dropEffect = 'copy';
-		});
-
-		// Get file data on drop
-		dropZone.addEventListener('drop', function(e){
-			e.stopPropagation();
-			e.preventDefault();
-
-			var files = e.dataTransfer.files; // Array of all files
-			for(var i = 0;i < files.length;i++){
-				Chat.upload(files[i]);
-			}
-		});
-
-		// close socket upon refresh or tab close, free the username
-		window.addEventListener("beforeunload", () => {
-			if(!Chat.is_online){
-				return;
-			}
-			Chat.socket.disconnect();
-		});
-
-		// Restore admin mode if a key is already stored
-		if(Chat.key()){
-			Chat.setAdmin(true);
-		}
-	}
-};
+		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans

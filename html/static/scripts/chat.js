@@ -102,7 +102,7 @@ var Chat = {
 		x.className = 'del';
 		x.textContent = '\u00d7';
 		x.title = 'Delete';
-		x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1 sans-serif;cursor:pointer;z-index:2';
+		x.style.cssText = 'position:absolute;top:-7px;right:-6px;width:19px;height:19px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 12px/1 sans-serif;cursor:pointer;z-index:2';
 		x.onclick = function(e){
 			e.stopPropagation();
 			Chat.act(row.dataset.msg, row.dataset.own === "1");
@@ -862,6 +862,10 @@ var Chat = {
 	init: function(socket){
 		// Set green favicon
 		Chat.notif.favicon('red');
+
+		// Room for the delete buttons, without a horizontal scrollbar
+		Chat.msgs_list.style.overflowX = 'hidden';
+		Chat.msgs_list.style.paddingRight = '8px';
 
 		// Connect to socket.io
 		Chat.socket = socket || io();

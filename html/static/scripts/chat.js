@@ -15,6 +15,8 @@ var Chat = {
 	last_sent_nick: null,
 	retried: false,
 	loading_history: false,
+	admin: false,
+	pending: "",
 
 	original_title: document.title,
 	new_title: "New messages...",
@@ -83,23 +85,57 @@ var Chat = {
 		(row || el).remove();
 	},
 
-	remove: function(id, other){
-		if(!other){
-			Chat.socket.emit("del-msg", { id: id });
-			return;
+	key: function(){
+		try { return localStorage.getItem('chat-key') || ""; } catch (e) { return ""; }
+	},
+
+	act: function(id, own){
+		if(!own && !Chat.admin) return;
+		Chat.socket.emit("del-msg", { id: id, key: Chat.key() });
+	},
+
+	mark: function(row){
+		if(row.querySelector('button.del')) return;
+
+		var x = document.createElement('button');
+		x.type = 'button';
+		x.className = 'del';
+		x.textContent = '\u00d7';
+		x.title = 'Delete';
+		x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1 sans-serif;cursor:pointer;z-index:2';
+		x.onclick = function(e){
+			e.stopPropagation();
+			Chat.act(row.dataset.msg, row.dataset.own === "1");
+		};
+
+		row.appendChild(x);
+		row.style.cursor = 'pointer';
+		row.title = 'Click to delete';
+	},
+
+	setAdmin: function(on){
+		Chat.admin = !!on;
+
+		var flag = document.getElementById('admin-flag');
+		if(flag) flag.style.display = on ? 'inline-block' : 'none';
+
+		var rows = Chat.msgs_list.querySelectorAll('li[data-msg]');
+
+		for(var i = 0; i < rows.length; i++){
+			var row = rows[i];
+
+			if(on){
+				Chat.mark(row);
+				continue;
+			}
+
+			if(row.dataset.own !== "1"){
+				var x = row.querySelector('button.del');
+				if(x) x.remove();
+				row.style.cursor = '';
+				row.title = '';
+			}
 		}
-
-		var key = "";
-		try { key = localStorage.getItem('chat-key') || ""; } catch (e) {}
-
-		if(!key){
-			var answer = prompt("Admin key:");
-			if(!answer) return;
-			key = answer.trim();
-			try { localStorage.setItem('chat-key', key); } catch (e) {}
-		}
-
-		Chat.socket.emit("del-msg", { id: id, key: key });
 	},
 
 	view: function(src){
@@ -392,6 +428,26 @@ var Chat = {
 			return;
 		}
 
+		// Admin mode on or off
+		if(value === "/admin"){
+			Chat.textarea.value = '';
+			Chat.typing.update();
+
+			if(Chat.admin){
+				try { localStorage.removeItem('chat-key'); } catch (e) {}
+				Chat.pending = "";
+				Chat.setAdmin(false);
+				return;
+			}
+
+			var k = prompt("Admin key:");
+			if(!k) return;
+
+			Chat.pending = k.trim();
+			Chat.socket.emit("check-key", Chat.pending);
+			return;
+		}
+
 		console.log("Send message.");
 
 		Chat.send_msg({text: value});
@@ -524,29 +580,21 @@ var Chat = {
 		c.appendChild(li);
 
 		c.style.position = 'relative';
-		c.style.cursor = 'pointer';
-		c.title = fromSelf ? 'Click to delete' : 'Click to delete (admin key)';
+		c.dataset.msg = r.id;
+		c.dataset.own = fromSelf ? "1" : "0";
 		c.onclick = function(e){
 			if(e.target.closest && e.target.closest('a')) return;
 			if(e.target.tagName === 'IMG') return;
 			if(e.target.tagName === 'BUTTON') return;
 			if(e.target.dataset && e.target.dataset.mention) return;
-			Chat.remove(r.id, !fromSelf);
+			Chat.act(r.id, fromSelf);
 		};
 
 		if (fromSelf){
 			c.classList.add('message-from-self');
-
-			var x = document.createElement('button');
-			x.type = 'button';
-			x.textContent = '\u00d7';
-			x.title = 'Delete';
-			x.style.cssText = 'position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:600 13px/1 sans-serif;cursor:pointer;z-index:2';
-			x.onclick = function(e){
-				e.stopPropagation();
-				Chat.remove(r.id, false);
-			};
-			c.appendChild(x);
+			Chat.mark(c);
+		} else if (Chat.admin){
+			Chat.mark(c);
 		}
 
 		// /me action line
@@ -862,12 +910,17 @@ var Chat = {
 			}
 		}, { passive: true });
 
-		// Attach button and status
+		// Attach button, status and admin flag
 		var form = Chat.textarea.parentNode;
 
 		var status = document.createElement('span');
 		status.id = 'up-status';
 		status.style.cssText = 'order:2;font-size:11px;color:var(--muted);display:none';
+
+		var flag = document.createElement('span');
+		flag.id = 'admin-flag';
+		flag.textContent = 'admin';
+		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
 		var picker = document.createElement('input');
 		picker.type = 'file';
@@ -889,7 +942,8 @@ var Chat = {
 		attach.onclick = function(){ picker.click(); };
 
 		form.insertBefore(status, Chat.textarea.nextSibling);
-		form.insertBefore(attach, status);
+		form.insertBefore(flag, status);
+		form.insertBefore(attach, flag);
 		form.insertBefore(picker, attach);
 
 		// Paste an image straight into the composer
@@ -934,9 +988,17 @@ var Chat = {
 
 		Chat.socket.on("del-msg", Chat.del);
 
+		Chat.socket.on("key-ok", function(){
+			try { localStorage.setItem('chat-key', Chat.pending || ""); } catch (e) {}
+			Chat.pending = "";
+			Chat.setAdmin(true);
+		});
+
 		Chat.socket.on("bad-key", function(){
 			alert("Wrong admin key.");
+			Chat.pending = "";
 			try { localStorage.removeItem('chat-key'); } catch (e) {}
+			Chat.setAdmin(false);
 		});
 
 		Chat.socket.on("previous-msg", Chat.user.previous_messages)
@@ -972,5 +1034,10 @@ var Chat = {
 			}
 			Chat.socket.disconnect();
 		});
+
+		// Restore admin mode if a key is already stored
+		if(Chat.key()){
+			Chat.setAdmin(true);
+		}
 	}
 };

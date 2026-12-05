@@ -16,6 +16,8 @@ const io = require("socket.io")(http, {
 let messageCache = [];
 // default cache size to zero. override in environment
 let cache_size = process.env.CACHE_SIZE ?? 0
+// admin key, unset means only your own messages can be deleted
+const admin_key = process.env.ADMIN_KEY || ""
 
 http.listen(port, function(){
 	console.log("Starting server on port %s", port);
@@ -101,15 +103,30 @@ io.sockets.on("connection", function(socket){
 		console.log("User %s sent message.", nick.replace(/(<([^>]+)>)/ig, ""));
 	});
 
-	socket.on("del-msg", function(id){
-		if(nick == null) return;
+	socket.on("del-msg", function(data){
+		if(nick == null || !data || !data.id){
+			return;
+		}
 
 		for(var i = 0; i < messageCache.length; i++){
-			if(messageCache[i].id === id && messageCache[i].f === nick){
-				messageCache.splice(i, 1);
-				io.to("main").emit("del-msg", id);
+			if(messageCache[i].id !== data.id){
+				continue;
+			}
+
+			var own = messageCache[i].f === nick;
+			var admin = admin_key !== "" && data.key === admin_key;
+
+			// Own message, or the right key
+			if(!own && !admin){
+				if(data.key){
+					socket.emit("bad-key");
+				}
 				return;
 			}
+
+			messageCache.splice(i, 1);
+			io.to("main").emit("del-msg", data.id);
+			return;
 		}
 	});
 

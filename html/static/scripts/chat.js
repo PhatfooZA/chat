@@ -1178,6 +1178,11 @@ var Chat = {
 		flag.textContent = 'admin';
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
+		// Give the attach button the same look and hover ring as the emoji button
+		var st = document.createElement('style');
+		st.textContent = '#attach-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover{border-color:var(--accent)}#attach-btn:focus{outline:0;border-color:var(--accent)}';
+		document.head.appendChild(st);
+
 		var picker = document.createElement('input');
 		picker.type = 'file';
 		picker.accept = 'image/*,application/pdf';
@@ -1192,9 +1197,9 @@ var Chat = {
 
 		var attach = document.createElement('button');
 		attach.type = 'button';
+		attach.id = 'attach-btn';
 		attach.title = 'Send an image or PDF';
 		attach.textContent = '\ud83d\udcce';
-		attach.style.cssText = 'order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px';
 		attach.onclick = function(){ picker.click(); };
 
 		form.insertBefore(reply, Chat.textarea);

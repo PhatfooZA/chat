@@ -868,12 +868,15 @@ var Chat = {
 
 		li.appendChild(msg);
 
-		// Images sit without a bubble and open in a lightbox
+		// Images sit without a bubble, capped, and open in a lightbox
 		var pic = body.querySelector('img');
 		if(pic){
 			pic.style.display = 'block';
 			pic.style.maxHeight = '260px';
-			pic.style.maxWidth = '100%';
+			pic.style.maxWidth = '260px';
+			pic.style.width = 'auto';
+			pic.style.height = 'auto';
+			pic.style.objectFit = 'contain';
 			pic.style.borderRadius = '10px';
 			pic.style.cursor = 'zoom-in';
 			pic.onclick = function(e){

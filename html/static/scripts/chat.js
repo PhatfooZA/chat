@@ -311,11 +311,11 @@ var Chat = {
 		picker: null,
 
 		items: [
-			["Click a message", "to reply to it", "", ""],
-			["@name", "mention someone, a list appears as you type", "@", ""],
-			["/me", "shows an action in italics", "/me ", ""],
+			["Click a message", "to reply", "", ""],
+			["@name", "mention someone", "@", ""],
+			["/me", "italic action", "/me ", ""],
 			["/nick", "change your name", "/nick", ""],
-			["\ud83d\udcce", "images, GIFs and PDFs, up to 10MB, or 5MB for GIFs and PDFs", "", "pick"],
+			["\ud83d\udcce", "images, GIFs, PDFs, up to 10MB, 5MB for GIFs and PDFs", "", "pick"],
 			["500 characters", "max per message", "", ""]
 		],
 
@@ -1323,6 +1323,11 @@ var Chat = {
 		var st = document.createElement('style');
 		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
+
+		// The card must never hide a row: no fixed height, one compact line each
+		var st2 = document.createElement('style');
+		st2.textContent = '#help-pop{max-height:calc(100vh - 16px);overflow:auto;padding:5px}#help-pop button{display:flex !important;gap:7px;align-items:baseline;padding:4px 7px !important}#help-pop button span:first-child{flex:0 0 auto;white-space:nowrap}#help-pop button span:last-child{flex:1 1 auto;min-width:0;line-height:1.25}';
+		document.head.appendChild(st2);
 
 		var picker = document.createElement('input');
 		picker.type = 'file';

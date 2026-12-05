@@ -283,10 +283,14 @@ var Chat = {
 	},
 
 	help: {
+		picker: null,
+
 		items: [
-			["Click a message", "to reply to it", ""],
-			["/me", "shows an action in italics", "/me "],
-			["/nick", "change your name", "/nick"]
+			["Click a message", "to reply to it", "", ""],
+			["@name", "mention someone, a list appears as you type", "@", ""],
+			["/me", "shows an action in italics", "/me ", ""],
+			["/nick", "change your name", "/nick", ""],
+			["\ud83d\udcce", "images, GIFs and PDFs, up to 10MB, or 5MB for GIFs and PDFs", "", "pick"]
 		],
 
 		toggle: function(){
@@ -310,6 +314,7 @@ var Chat = {
 				var label = Chat.help.items[i][0];
 				var note = Chat.help.items[i][1];
 				var insert = Chat.help.items[i][2];
+				var act = Chat.help.items[i][3];
 
 				var b = document.createElement('button');
 				b.type = 'button';
@@ -329,21 +334,34 @@ var Chat = {
 				b.onmouseenter = function(){ this.style.background = 'var(--bubble)'; };
 				b.onmouseleave = function(){ this.style.background = 'transparent'; };
 
-				b.onmousedown = (function(text){
+				b.onmousedown = (function(text, a){
 					return function(e){
 						e.preventDefault();
-						Chat.help.take(text);
+						Chat.help.take(text, a);
 					};
-				})(insert);
+				})(insert, act);
 
 				pop.appendChild(b);
 			}
 
 			pop.style.display = 'block';
+
+			// Sit directly above the ? button, nudged left if it would overflow
+			var btn = document.getElementById('help-btn');
+			var f = Chat.textarea.parentNode;
+			var x = btn ? btn.offsetLeft : 14;
+
+			x = Math.max(8, Math.min(x, f.clientWidth - pop.offsetWidth - 8));
+			pop.style.left = x + 'px';
 		},
 
-		take: function(text){
+		take: function(text, act){
 			Chat.help.close();
+
+			if(act === 'pick' && Chat.help.picker){
+				Chat.help.picker.click();
+				return;
+			}
 
 			if(text){
 				var v = Chat.textarea.value;
@@ -1262,7 +1280,7 @@ var Chat = {
 
 		// Shared look for the composer buttons, plus the commands card
 		var st = document.createElement('style');
-		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;right:14px;bottom:100%;margin-bottom:6px;width:240px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
+		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
 
 		var picker = document.createElement('input');
@@ -1306,6 +1324,8 @@ var Chat = {
 		form.insertBefore(attach, help);
 		form.insertBefore(picker, attach);
 		form.appendChild(pop);
+
+		Chat.help.picker = picker;
 
 		// Tap outside the card or press Escape to dismiss it
 		document.addEventListener('click', function(e){

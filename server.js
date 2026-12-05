@@ -19,6 +19,29 @@ let cache_size = process.env.CACHE_SIZE ?? 0
 // admin key, unset means only your own messages can be deleted
 const admin_key = process.env.ADMIN_KEY || ""
 
+// Reserved nicks: "nick:password,other:password"
+function parseLocked(raw){
+	const out = {}
+
+	String(raw).split(",").forEach(function(pair){
+		pair = pair.trim()
+		if(!pair) return
+
+		var i = pair.indexOf(":")
+		if(i < 1) return
+
+		out[pair.slice(0, i).trim().toLowerCase()] = pair.slice(i + 1).trim()
+	})
+
+	return out
+}
+
+const locked = parseLocked(process.env.LOCKED_NICKS || "")
+
+if(Object.keys(locked).length){
+	console.log("Locked nicks: %s", Object.keys(locked).join(", "))
+}
+
 http.listen(port, function(){
 	console.log("Starting server on port %s", port);
 });
@@ -32,11 +55,23 @@ io.sockets.on("connection", function(socket){
 
 	socket.on("login", function(data){
 		// Security checks
-		data.nick = data.nick.trim();
+		data.nick = String(data.nick || "").trim();
 
 		// If is empty
 		if(data.nick == ""){
 			socket.emit("force-login", "Nick can't be empty.");
+			nick = null;
+			return;
+		}
+
+		// Reserved nick
+		var want = locked[data.nick.toLowerCase()];
+
+		if(want && data.pass !== want){
+			socket.emit("nick-locked", {
+				"nick": data.nick,
+				"tried": typeof data.pass === "string" && data.pass !== ""
+			});
 			nick = null;
 			return;
 		}

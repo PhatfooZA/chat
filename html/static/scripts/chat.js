@@ -127,6 +127,23 @@ var Chat = {
 		try { return localStorage.getItem('chat-key') || ""; } catch (e) { return ""; }
 	},
 
+	pass: function(nick){
+		try { return localStorage.getItem('chat-pass:' + nick.toLowerCase()) || ""; } catch (e) { return ""; }
+	},
+
+	login: function(nick, pass){
+		sessionStorage.nick = localStorage.nick = nick;
+
+		if(typeof pass === "string" && pass){
+			try { localStorage.setItem('chat-pass:' + nick.toLowerCase(), pass); } catch (e) {}
+		}
+
+		Chat.socket.emit("login", {
+			nick: nick,
+			pass: Chat.pass(nick)
+		});
+	},
+
 	act: function(id, own){
 		if(!own && !Chat.admin) return;
 		Chat.socket.emit("del-msg", { id: id, key: Chat.key() });
@@ -1087,10 +1104,7 @@ var Chat = {
 
 		// Log in silently when the nick is already known and nothing was rejected
 		if(typeof fail === "undefined" && stored){
-			sessionStorage.nick = localStorage.nick = stored;
-			Chat.socket.emit("login", {
-				nick: stored
-			});
+			Chat.login(stored);
 			return;
 		}
 
@@ -1098,9 +1112,7 @@ var Chat = {
 		if(fail && /already in chat/i.test(fail) && stored && !Chat.retried){
 			Chat.retried = true;
 			setTimeout(function(){
-				Chat.socket.emit("login", {
-					nick: stored
-				});
+				Chat.login(stored);
 			}, 800);
 			return;
 		}
@@ -1114,18 +1126,13 @@ var Chat = {
 
 		var nick = answer.trim();
 		if(nick){
-			sessionStorage.nick = localStorage.nick = nick;
-			Chat.socket.emit("login", {
-				nick: nick
-			});
+			Chat.login(nick);
 		}
 	},
 
 	reload: function(){
 		if(typeof sessionStorage.nick !== "undefined" && sessionStorage.nick){
-			Chat.socket.emit("login", {
-				nick: sessionStorage.nick
-			});
+			Chat.login(sessionStorage.nick);
 		}
 	},
 
@@ -1441,6 +1448,21 @@ var Chat = {
 		Chat.socket.on("connect", Chat.connect);
 		Chat.socket.on("disconnect", Chat.disconnect);
 		Chat.socket.on("force-login", Chat.force_login);
+		Chat.socket.on("nick-locked", function(data){
+			var who = data && data.nick ? data.nick : "";
+
+			if(data && data.tried){
+				alert("Wrong password for " + who + ".");
+			}
+
+			var p = prompt("Password for " + who + ":", "");
+			if(p === null || p.trim() === ""){
+				Chat.force_login("Pick a different nick.", true);
+				return;
+			}
+
+			Chat.login(who, p.trim());
+		});
 		Chat.socket.on("typing", Chat.typing.event);
 		Chat.socket.on("new-msg", Chat.new_msg);
 		Chat.socket.on("del-msg", Chat.del);

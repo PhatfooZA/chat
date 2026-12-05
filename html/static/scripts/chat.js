@@ -18,6 +18,7 @@ var Chat = {
 	admin: false,
 	pending: "",
 	reply: null,
+	prev_nick: null,
 
 	max: 500,
 	keep: 120,
@@ -738,6 +739,7 @@ var Chat = {
 			Chat.textarea.value = '';
 			Chat.typing.update();
 			Chat.updateCount();
+			Chat.prev_nick = sessionStorage.nick || null;
 			Chat.force_login("Change your nickname:", true);
 			return;
 		}
@@ -1102,6 +1104,13 @@ var Chat = {
 	force_login: function(fail, quiet){
 		var stored = sessionStorage.nick || localStorage.nick || "";
 
+		// A rename that was refused: go back to the nick we already had
+		if(typeof fail !== "undefined" && Chat.prev_nick){
+			stored = Chat.prev_nick;
+			sessionStorage.nick = localStorage.nick = stored;
+			Chat.prev_nick = null;
+		}
+
 		// Log in silently when the nick is already known and nothing was rejected
 		if(typeof fail === "undefined" && stored){
 			Chat.login(stored);
@@ -1181,7 +1190,10 @@ var Chat = {
 		enter: function(r){
 			console.log("User " + r.nick + " joined.");
 
-			Chat.user.list.push(r.nick);
+			if(Chat.user.list.indexOf(r.nick) == -1){
+				Chat.user.list.push(r.nick);
+			}
+
 			Chat.user.render();
 		},
 
@@ -1462,6 +1474,9 @@ var Chat = {
 			}
 
 			Chat.login(who, p.trim());
+		});
+		Chat.socket.on("nick-ok", function(){
+			Chat.prev_nick = null;
 		});
 		Chat.socket.on("typing", Chat.typing.event);
 		Chat.socket.on("new-msg", Chat.new_msg);

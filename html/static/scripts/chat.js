@@ -105,6 +105,67 @@ var Chat = {
 		return out;
 	},
 
+	status: function(text){
+		var el = document.getElementById('up-status');
+		if(!el) return;
+		el.textContent = text || "";
+		el.style.display = text ? "inline" : "none";
+	},
+
+	upload: function(file){
+		if(!file || !file.type || !file.type.match(/^image\//)){
+			return;
+		}
+
+		if(file.size > 10485760){
+			alert("Max size of file is 10MB");
+			return;
+		}
+
+		Chat.status("Sending image\u2026");
+
+		var reader = new FileReader();
+
+		reader.onload = function(){
+			var img = new Image();
+
+			img.onload = function(){
+				var max = 1600;
+				var w = img.width;
+				var h = img.height;
+
+				if(w > max || h > max){
+					var f = Math.min(max / w, max / h);
+					w = Math.round(w * f);
+					h = Math.round(h * f);
+				}
+
+				var cv = document.createElement('canvas');
+				cv.width = w;
+				cv.height = h;
+
+				var ctx = cv.getContext('2d');
+				ctx.fillStyle = '#ffffff';
+				ctx.fillRect(0, 0, w, h);
+				ctx.drawImage(img, 0, 0, w, h);
+
+				Chat.send_msg({
+					type: 'image/jpeg',
+					name: (file.name || 'image').replace(/\.[^.]+$/, '') + '.jpg',
+					url: cv.toDataURL('image/jpeg', 0.82)
+				});
+
+				Chat.status("");
+			};
+
+			img.onerror = function(){ Chat.status(""); };
+			img.src = reader.result;
+		};
+
+		reader.onerror = function(){ Chat.status(""); };
+		reader.readAsDataURL(file);
+	},
+
 	notif: {
 		enabled: true,
 
@@ -686,6 +747,49 @@ var Chat = {
 			}
 		}, { passive: true });
 
+		// Attach button and status
+		var form = Chat.textarea.parentNode;
+
+		var status = document.createElement('span');
+		status.id = 'up-status';
+		status.style.cssText = 'order:2;font-size:11px;color:var(--muted);display:none';
+
+		var picker = document.createElement('input');
+		picker.type = 'file';
+		picker.accept = 'image/*';
+		picker.multiple = true;
+		picker.style.display = 'none';
+		picker.onchange = function(){
+			for(var i = 0; i < picker.files.length; i++){
+				Chat.upload(picker.files[i]);
+			}
+			picker.value = '';
+		};
+
+		var attach = document.createElement('button');
+		attach.type = 'button';
+		attach.title = 'Send an image';
+		attach.textContent = '\ud83d\udcce';
+		attach.style.cssText = 'order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px';
+		attach.onclick = function(){ picker.click(); };
+
+		form.insertBefore(status, Chat.textarea.nextSibling);
+		form.insertBefore(attach, status);
+		form.insertBefore(picker, attach);
+
+		// Paste an image straight into the composer
+		Chat.textarea.addEventListener('paste', function(e){
+			var items = e.clipboardData && e.clipboardData.files;
+			if(!items || !items.length) return;
+
+			for(var i = 0; i < items.length; i++){
+				if(items[i].type && items[i].type.match(/^image\//)){
+					e.preventDefault();
+					Chat.upload(items[i]);
+				}
+			}
+		});
+
 		// On click send message
 		Chat.send_btn.onclick = Chat.send_event;
 
@@ -737,25 +841,7 @@ var Chat = {
 
 			var files = e.dataTransfer.files; // Array of all files
 			for(var i = 0;i < files.length;i++){
-				var file = files[i];
-
-				// Max 10 MB
-				if(file.size > 10485760){
-					alert("Max size of file is 10MB");
-					return;
-				}
-
-				var reader = new FileReader();
-				reader.onload = (function(file){
-					return function(e){
-						Chat.send_msg({
-							type: file.type,
-							name: file.name,
-							url: e.target.result
-						});
-					};
-				})(file);
-				reader.readAsDataURL(file);
+				Chat.upload(files[i]);
 			}
 		});
 

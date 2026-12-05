@@ -92,6 +92,15 @@ io.sockets.on("connection", function(socket){
 			msg.a = true;
 		}
 
+		// Reply reference
+		if(data.reply && typeof data.reply === "object" && data.reply.i){
+			msg.rq = {
+				"i": String(data.reply.i).slice(0, 40),
+				"n": String(data.reply.n || "").slice(0, 40),
+				"x": String(data.reply.x || "").slice(0, 140)
+			}
+		}
+
 		messageCache.push(msg);
 		if(messageCache.length > cache_size){
 			messageCache.shift(); // Remove the oldest message

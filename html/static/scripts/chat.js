@@ -61,6 +61,15 @@ var Chat = {
 		Chat.chat_box.appendChild(el);
 	},
 
+	flash: function(row){
+		try {
+			row.animate([
+				{ backgroundColor: 'rgba(255,33,162,.22)' },
+				{ backgroundColor: 'rgba(255,33,162,0)' }
+			], { duration: 1800, easing: 'ease-out' });
+		} catch (e) {}
+	},
+
 	nick_color: function(nick){
 		var h = 0;
 		for(var i = 0; i < nick.length; i++){
@@ -421,6 +430,7 @@ var Chat = {
 
 		// Title time-out
 		ttout: undefined,
+		ptout: undefined,
 
 		active: undefined,
 		msgs: 0,
@@ -528,6 +538,30 @@ var Chat = {
 			} catch (e) {}
 		},
 
+		// Somebody aimed a message at you while you are already looking at the chat
+		ping: function(){
+			if(!Chat.notif.enabled || !Chat.is_focused){
+				return;
+			}
+
+			if(!Chat.loading_history && Chat.notif.beep){
+				try { Chat.notif.beep.playclip(); } catch (e) {}
+			}
+
+			Chat.notif.msgs++;
+
+			try { Chat.notif.favicon('blue'); } catch (e) {}
+			document.title = '(' + Chat.notif.msgs + ') replied to you';
+
+			clearTimeout(Chat.notif.ptout);
+			Chat.notif.ptout = setTimeout(function(){
+				if(!Chat.is_focused) return;
+				document.title = Chat.original_title;
+				Chat.notif.msgs = 0;
+				try { Chat.notif.favicon('green'); } catch (e) {}
+			}, 4000);
+		},
+
 		// Clear notification
 		clear: function(){
 			typeof Chat.notif.active === "undefined" || Chat.notif.active.close();
@@ -612,7 +646,7 @@ var Chat = {
 
 			var body = document.createElement('span');
 			body.className = 'body writing'
-			body.innerHTML = '<span class="one">&bull;</span><span class="two">&bull;</span><span class="three">&bull;</span>';
+			body.innerHTML = '•••';
 			msg.appendChild(body);
 
 			li.appendChild(msg);
@@ -657,6 +691,19 @@ var Chat = {
 		const fromSelf = sessionStorage.nick == r.f;
 		const stick = Chat.loading_history || fromSelf || Chat.near_bottom();
 
+		// Was this aimed at me?
+		var aimed = false;
+		var my_nick = sessionStorage.nick || "";
+
+		if(my_nick && !fromSelf){
+			if(r.rq && r.rq.n && r.rq.n.toLowerCase() === my_nick.toLowerCase()){
+				aimed = true;
+			} else if(r.m && typeof r.m.text === "string"){
+				var esc = my_nick.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				aimed = new RegExp('@' + esc + '(?![\\w.-])', 'i').test(r.m.text);
+			}
+		}
+
 		// Notify user
 		try { Chat.notif.create(r.f, r.m); } catch (e) {}
 
@@ -680,8 +727,27 @@ var Chat = {
 		// Quoted message
 		if(r.rq && r.rq.i){
 			var q = document.createElement('div');
-			q.textContent = (r.rq.n || '') + ': ' + (r.rq.x || '');
-			q.style.cssText = 'font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer';
+			q.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;cursor:pointer';
+			q.title = 'Jump to the message';
+
+			var qt = document.createElement('span');
+			qt.textContent = (r.rq.n || '') + ': ' + (r.rq.x || '');
+			qt.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+			q.appendChild(qt);
+
+			if(aimed){
+				q.style.borderLeftColor = '#ff21a2';
+				q.style.background = 'rgba(255,33,162,.10)';
+				q.style.borderRadius = '0 6px 6px 0';
+				q.style.paddingTop = '3px';
+				q.style.paddingBottom = '3px';
+
+				var tag = document.createElement('span');
+				tag.textContent = 'replied to you';
+				tag.style.cssText = 'flex:0 0 auto;font:600 9px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;white-space:nowrap';
+				q.appendChild(tag);
+			}
+
 			q.onclick = function(e){
 				e.stopPropagation();
 				var orig = document.getElementById(r.rq.i);
@@ -766,6 +832,12 @@ var Chat = {
 		// Prepend because flex-direction: column-reverse
 		Chat.msgs_list.prepend(c);
 
+		// Draw attention when the message was aimed at me
+		if(aimed){
+			try { Chat.notif.ping(); } catch (e) {}
+			Chat.flash(c);
+		}
+
 		// Only jump down if the reader is already at the bottom
 		if(stick){
 			Chat.pill(false);
@@ -780,6 +852,7 @@ var Chat = {
 				var preview = "";
 				if(r.m && typeof r.m.text === "string") preview = r.m.text;
 				else if(r.m && r.m.name) preview = r.m.name;
+
 				window.parent.postMessage({
 					type: "msg",
 					from: r.f,
@@ -1149,6 +1222,12 @@ var Chat = {
 				if(e.key === 'ArrowUp'){ e.preventDefault(); Chat.moveSugg(-1); return false; }
 				if(e.key === 'Enter' || e.key === 'Tab'){ e.preventDefault(); Chat.takeSugg(); return false; }
 				if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); Chat.closeSugg(); return false; }
+			}
+
+			if(e.key === 'Escape' && Chat.reply){
+				e.preventDefault();
+				Chat.clearReply();
+				return false;
 			}
 
 			var key = e.keyCode || window.event.keyCode;

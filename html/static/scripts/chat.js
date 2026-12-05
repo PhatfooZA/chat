@@ -282,6 +282,84 @@ var Chat = {
 		if(box) box.style.display = 'none';
 	},
 
+	help: {
+		items: [
+			["Click a message", "to reply to it", ""],
+			["/me", "shows an action in italics", "/me "],
+			["/nick", "change your name", "/nick"]
+		],
+
+		toggle: function(){
+			var pop = document.getElementById('help-pop');
+			if(!pop) return;
+
+			if(pop.style.display === 'block'){
+				Chat.help.close();
+			} else {
+				Chat.help.open();
+			}
+		},
+
+		open: function(){
+			var pop = document.getElementById('help-pop');
+			if(!pop) return;
+
+			pop.textContent = '';
+
+			for(var i = 0; i < Chat.help.items.length; i++){
+				var label = Chat.help.items[i][0];
+				var note = Chat.help.items[i][1];
+				var insert = Chat.help.items[i][2];
+
+				var b = document.createElement('button');
+				b.type = 'button';
+				b.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 9px;border-radius:8px;cursor:pointer;font-family:inherit';
+
+				var c1 = document.createElement('span');
+				c1.textContent = label;
+				c1.style.cssText = 'display:block;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent)';
+
+				var c2 = document.createElement('span');
+				c2.textContent = note;
+				c2.style.cssText = 'display:block;font-size:11px;color:var(--muted)';
+
+				b.appendChild(c1);
+				b.appendChild(c2);
+
+				b.onmouseenter = function(){ this.style.background = 'var(--bubble)'; };
+				b.onmouseleave = function(){ this.style.background = 'transparent'; };
+
+				b.onmousedown = (function(text){
+					return function(e){
+						e.preventDefault();
+						Chat.help.take(text);
+					};
+				})(insert);
+
+				pop.appendChild(b);
+			}
+
+			pop.style.display = 'block';
+		},
+
+		take: function(text){
+			Chat.help.close();
+
+			if(text){
+				var v = Chat.textarea.value;
+				Chat.textarea.value = (v && !/\s$/.test(v) ? v + ' ' : v) + text;
+			}
+
+			Chat.textarea.focus();
+			Chat.typing.update();
+		},
+
+		close: function(){
+			var pop = document.getElementById('help-pop');
+			if(pop) pop.style.display = 'none';
+		}
+	},
+
 	view: function(src){
 		var box = document.createElement('div');
 		box.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out';
@@ -591,6 +669,8 @@ var Chat = {
 	},
 
 	send_event: function(){
+		Chat.help.close();
+
 		var value = Chat.textarea.value.trim();
 		if(value == "") return;
 
@@ -1073,6 +1153,7 @@ var Chat = {
 		Chat.pill(false);
 		Chat.clearReply();
 		Chat.closeSugg();
+		Chat.help.close();
 
 		// force user to login
 		Chat.force_login();
@@ -1090,6 +1171,7 @@ var Chat = {
 		Chat.user.list = [];
 		Chat.pill(false);
 		Chat.closeSugg();
+		Chat.help.close();
 	},
 
 	init: function(socket){
@@ -1178,9 +1260,9 @@ var Chat = {
 		flag.textContent = 'admin';
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
-		// Give the attach button the same look and hover ring as the emoji button
+		// Shared look for the composer buttons, plus the commands card
 		var st = document.createElement('style');
-		st.textContent = '#attach-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover{border-color:var(--accent)}#attach-btn:focus{outline:0;border-color:var(--accent)}';
+		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;right:14px;bottom:100%;margin-bottom:6px;width:240px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
 
 		var picker = document.createElement('input');
@@ -1202,12 +1284,43 @@ var Chat = {
 		attach.textContent = '\ud83d\udcce';
 		attach.onclick = function(){ picker.click(); };
 
+		var help = document.createElement('button');
+		help.type = 'button';
+		help.id = 'help-btn';
+		help.title = 'Commands';
+		help.setAttribute('aria-label', 'Commands');
+		help.textContent = '?';
+		help.onclick = function(e){
+			e.stopPropagation();
+			Chat.help.toggle();
+		};
+
+		var pop = document.createElement('div');
+		pop.id = 'help-pop';
+
 		form.insertBefore(reply, Chat.textarea);
 		form.insertBefore(sugg, Chat.textarea);
 		form.insertBefore(status, Chat.textarea.nextSibling);
 		form.insertBefore(flag, status);
-		form.insertBefore(attach, flag);
+		form.insertBefore(help, flag);
+		form.insertBefore(attach, help);
 		form.insertBefore(picker, attach);
+		form.appendChild(pop);
+
+		// Tap outside the card or press Escape to dismiss it
+		document.addEventListener('click', function(e){
+			var p = document.getElementById('help-pop');
+			var b = document.getElementById('help-btn');
+			if(!p || p.style.display !== 'block') return;
+			if(p.contains(e.target) || (b && b.contains(e.target))) return;
+			Chat.help.close();
+		});
+
+		document.addEventListener('keydown', function(e){
+			if(e.key === 'Escape'){
+				Chat.help.close();
+			}
+		});
 
 		// Paste an image straight into the composer
 		Chat.textarea.addEventListener('paste', function(e){

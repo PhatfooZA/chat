@@ -57,10 +57,13 @@ io.sockets.on("connection", function(socket){
 		// Security checks
 		data.nick = String(data.nick || "").trim();
 
+		// The nick this socket already holds, if any
+		var previous = nick;
+
 		// If is empty
 		if(data.nick == ""){
 			socket.emit("force-login", "Nick can't be empty.");
-			nick = null;
+			nick = previous;
 			return;
 		}
 
@@ -72,39 +75,61 @@ io.sockets.on("connection", function(socket){
 				"nick": data.nick,
 				"tried": typeof data.pass === "string" && data.pass !== ""
 			});
-			nick = null;
+			nick = previous;
 			return;
 		}
 
-		// If is already in
-		if(users.indexOf(data.nick) != -1){
+		// If is already in, unless it is the nick this socket already holds
+		if(users.indexOf(data.nick) != -1 && data.nick !== previous){
 			socket.emit("force-login", "This nick is already in chat.");
-			nick = null;
+			nick = previous;
 			return;
+		}
+
+		var fresh = previous == null;
+		var renamed = !fresh && previous !== data.nick;
+
+		// Renaming: let go of the old nick before taking the new one
+		if(renamed){
+			var at = users.indexOf(previous);
+			if(at != -1) users.splice(at, 1);
+
+			io.to("main").emit("ul", {
+				"nick": previous
+			});
+
+			console.log("User %s renamed to %s.", previous, data.nick);
 		}
 
 		// Save nick
 		nick = data.nick;
-		users.push(data.nick);
+		if(users.indexOf(nick) == -1) users.push(nick);
 
 		console.log("User %s joined.", nick.replace(/(<([^>]+)>)/ig, ""));
 		socket.join("main");
 
-		// Tell everyone, that user joined
-		io.to("main").emit("ue", {
-			"nick": nick
-		});
+		// Tell everyone, that user joined (or came back under a new name)
+		if(fresh || renamed){
+			io.to("main").emit("ue", {
+				"nick": nick
+			});
+		}
 
-		// Tell this user who is already in
-		socket.emit("start", {
-			"users": users
-		});
+		// History only on a first login, otherwise a rename would replay it
+		if(fresh){
+			// Tell this user who is already in
+			socket.emit("start", {
+				"users": users
+			});
 
-		// Send the message cache to the new user
-		console.log(`going to send cache to ${nick}`)
-		socket.emit("previous-msg", {
-			"msgs": messageCache
-		});
+			// Send the message cache to the new user
+			console.log(`going to send cache to ${nick}`)
+			socket.emit("previous-msg", {
+				"msgs": messageCache
+			});
+		}
+
+		socket.emit("nick-ok", nick);
 	});
 
 	socket.on("send-msg", function(data){
@@ -195,7 +220,8 @@ io.sockets.on("connection", function(socket){
 
 		if(nick != null){
 			// Remove user from users
-			users.splice(users.indexOf(nick), 1);
+			var at = users.indexOf(nick);
+			if(at != -1) users.splice(at, 1);
 
 			// Tell everyone user left
 			io.to("main").emit("ul", {

@@ -19,6 +19,9 @@ var Chat = {
 	pending: "",
 	reply: null,
 
+	max: 500,
+	keep: 120,
+
 	sugg: { open: false, items: [], idx: 0, start: 0 },
 
 	original_title: document.title,
@@ -95,6 +98,30 @@ var Chat = {
 		if(!el) return;
 		var row = el.closest('li');
 		(row || el).remove();
+	},
+
+	trim: function(){
+		var list = Chat.msgs_list;
+		while(list.children.length > Chat.keep){
+			list.removeChild(list.lastElementChild);
+		}
+	},
+
+	updateCount: function(){
+		var el = document.getElementById('count');
+		if(!el) return;
+
+		var n = Chat.textarea.value.length;
+
+		if(n > Chat.max - 100){
+			el.style.display = 'inline';
+			el.textContent = n + '/' + Chat.max;
+			el.style.color = n > Chat.max ? '#ff21a2' : 'var(--muted)';
+		} else {
+			el.style.display = 'none';
+		}
+
+		Chat.send_btn.style.opacity = n > Chat.max ? '.5' : '';
 	},
 
 	key: function(){
@@ -272,6 +299,7 @@ var Chat = {
 		el.focus();
 
 		Chat.closeSugg();
+		Chat.updateCount();
 	},
 
 	closeSugg: function(){
@@ -290,7 +318,8 @@ var Chat = {
 			["@name", "mention someone, a list appears as you type", "@", ""],
 			["/me", "shows an action in italics", "/me ", ""],
 			["/nick", "change your name", "/nick", ""],
-			["\ud83d\udcce", "images, GIFs and PDFs, up to 10MB, or 5MB for GIFs and PDFs", "", "pick"]
+			["\ud83d\udcce", "images, GIFs and PDFs, up to 10MB, or 5MB for GIFs and PDFs", "", "pick"],
+			["500 characters", "max per message", "", ""]
 		],
 
 		toggle: function(){
@@ -370,6 +399,7 @@ var Chat = {
 
 			Chat.textarea.focus();
 			Chat.typing.update();
+			Chat.updateCount();
 		},
 
 		close: function(){
@@ -696,6 +726,7 @@ var Chat = {
 		if(value === "/nick"){
 			Chat.textarea.value = '';
 			Chat.typing.update();
+			Chat.updateCount();
 			Chat.force_login("Change your nickname:", true);
 			return;
 		}
@@ -704,6 +735,7 @@ var Chat = {
 		if(value === "/admin"){
 			Chat.textarea.value = '';
 			Chat.typing.update();
+			Chat.updateCount();
 
 			if(Chat.admin){
 				try { localStorage.removeItem('chat-key'); } catch (e) {}
@@ -720,12 +752,20 @@ var Chat = {
 			return;
 		}
 
+		// Too long to send
+		if(value.length > Chat.max){
+			Chat.updateCount();
+			Chat.textarea.focus();
+			return;
+		}
+
 		console.log("Send message.");
 
 		Chat.send_msg({text: value});
 
 		Chat.textarea.value = '';
 		Chat.typing.update();
+		Chat.updateCount();
 		Chat.textarea.focus();
 	},
 
@@ -937,6 +977,9 @@ var Chat = {
 
 		// Prepend because flex-direction: column-reverse
 		Chat.msgs_list.prepend(c);
+
+		// Drop the oldest nodes so long sessions stay light
+		Chat.trim();
 
 		// Draw attention when the message was aimed at me
 		if(aimed){
@@ -1252,6 +1295,7 @@ var Chat = {
 			Chat.textarea.value = (v && !/\s$/.test(v) ? v + ' ' : v) + '@' + t.dataset.mention + ' ';
 			Chat.textarea.focus();
 			Chat.typing.update();
+			Chat.updateCount();
 		});
 
 		// Hide the pill once the reader reaches the bottom
@@ -1275,6 +1319,10 @@ var Chat = {
 		var status = document.createElement('span');
 		status.id = 'up-status';
 		status.style.cssText = 'order:2;font-size:11px;color:var(--muted);display:none';
+
+		var count = document.createElement('span');
+		count.id = 'count';
+		count.style.cssText = 'order:2;font-size:11px;color:var(--muted);display:none;font-variant-numeric:tabular-nums';
 
 		var flag = document.createElement('span');
 		flag.id = 'admin-flag';
@@ -1323,12 +1371,14 @@ var Chat = {
 		form.insertBefore(sugg, Chat.textarea);
 		form.insertBefore(status, Chat.textarea.nextSibling);
 		form.insertBefore(flag, status);
-		form.insertBefore(help, flag);
+		form.insertBefore(count, flag);
+		form.insertBefore(help, count);
 		form.insertBefore(attach, help);
 		form.insertBefore(picker, attach);
 		form.appendChild(pop);
 
 		Chat.help.picker = picker;
+		Chat.updateCount();
 
 		// Tap outside the card or press Escape to dismiss it
 		document.addEventListener('click', function(e){
@@ -1387,72 +1437,9 @@ var Chat = {
 			return true;
 		};
 
-		// Typing indicator and suggestions
+		// Typing indicator, suggestions and length counter
 		Chat.textarea.onkeyup = function(){
 			Chat.typing.update();
 			Chat.suggest();
+			Chat.updateCount();
 		};
-
-		// On socket events
-		Chat.socket.on("connect", Chat.connect);
-		Chat.socket.on("disconnect", Chat.disconnect);
-
-		Chat.socket.on("force-login", Chat.force_login);
-		Chat.socket.on("typing", Chat.typing.event);
-		Chat.socket.on("new-msg", Chat.new_msg);
-
-		Chat.socket.on("del-msg", Chat.del);
-
-		Chat.socket.on("key-ok", function(){
-			try { localStorage.setItem('chat-key', Chat.pending || ""); } catch (e) {}
-			Chat.pending = "";
-			Chat.setAdmin(true);
-		});
-
-		Chat.socket.on("bad-key", function(){
-			alert("Wrong admin key.");
-			Chat.pending = "";
-			try { localStorage.removeItem('chat-key'); } catch (e) {}
-			Chat.setAdmin(false);
-		});
-
-		Chat.socket.on("previous-msg", Chat.user.previous_messages)
-		Chat.socket.on("start", Chat.user.start);
-		Chat.socket.on("ue", Chat.user.enter);
-		Chat.socket.on("ul", Chat.user.leave);
-
-		var dropZone = document.getElementsByTagName("body")[0];
-
-		// Optional. Show the copy icon when dragging over. Seems to only work on chrome.
-		dropZone.addEventListener('dragover', function(e){
-			e.stopPropagation();
-			e.preventDefault();
-
-			e.dataTransfer.dropEffect = 'copy';
-		});
-
-		// Get file data on drop
-		dropZone.addEventListener('drop', function(e){
-			e.stopPropagation();
-			e.preventDefault();
-
-			var files = e.dataTransfer.files; // Array of all files
-			for(var i = 0;i < files.length;i++){
-				Chat.upload(files[i]);
-			}
-		});
-
-		// close socket upon refresh or tab close, free the username
-		window.addEventListener("beforeunload", () => {
-			if(!Chat.is_online){
-				return;
-			}
-			Chat.socket.disconnect();
-		});
-
-		// Restore admin mode if a key is already stored
-		if(Chat.key()){
-			Chat.setAdmin(true);
-		}
-	}
-};

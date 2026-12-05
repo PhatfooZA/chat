@@ -485,7 +485,7 @@ var Chat = {
 			c.title = 'Click to delete';
 			c.style.cursor = 'pointer';
 			c.onclick = function(e){
-				if(e.target.tagName === 'A') return;
+				if(e.target.closest && e.target.closest('a')) return;
 				if(e.target.dataset && e.target.dataset.mention) return;
 				Chat.socket.emit("del-msg", r.id);
 			};
@@ -597,10 +597,14 @@ var Chat = {
 				return;
 			}
 
-			// Default
+			// Default (files, PDFs)
 			var link = document.createElement('a');
 			link.href = msg.url;
 			link.download = msg.name;
+			link.target = '_blank';
+			link.style.color = 'inherit';
+			link.style.textDecoration = 'underline';
+			link.style.fontWeight = '600';
 			link.innerText = msg.name;
 			el.appendChild(link);
 		}

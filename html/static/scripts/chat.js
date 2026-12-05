@@ -144,10 +144,8 @@ var Chat = {
 				continue;
 			}
 
-			if(row.dataset.own !== "1"){
-				var x = row.querySelector('button.del');
-				if(x) x.remove();
-			}
+			var x = row.querySelector('button.del');
+			if(x) x.remove();
 		}
 	},
 
@@ -815,8 +813,10 @@ var Chat = {
 
 		if (fromSelf){
 			c.classList.add('message-from-self');
-			Chat.mark(c);
-		} else if (Chat.admin){
+		}
+
+		// Only admins get delete buttons
+		if(Chat.admin){
 			Chat.mark(c);
 		}
 

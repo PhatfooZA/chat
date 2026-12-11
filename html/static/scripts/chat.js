@@ -15,6 +15,11 @@ var Chat = {
 	join_country: document.getElementById("join-country"),
 	join_go: document.getElementById("join-go"),
 	join_err: document.getElementById("join-err"),
+	join_label: document.querySelector("#join .join__label"),
+
+	flag_btn: null,
+	join_mode: null,
+	logging_out: false,
 
 	locked_nick: null,
 
@@ -162,6 +167,21 @@ var Chat = {
 		return img;
 	},
 
+	syncFlagBtn: function(){
+		if(!Chat.flag_btn) return;
+
+		Chat.flag_btn.textContent = '';
+
+		var img = Chat.flag(Chat.country());
+
+		if(img){
+			img.style.marginRight = '0';
+			Chat.flag_btn.appendChild(img);
+		} else {
+			Chat.flag_btn.textContent = '\ud83c\udf10';
+		}
+	},
+
 	fillCountries: function(){
 		if(!Chat.join_country) return;
 
@@ -215,10 +235,15 @@ var Chat = {
 		}
 
 		Chat.join_country.value = pick.toUpperCase();
+		Chat.syncFlagBtn();
 	},
 
-	showJoin: function(msg, locked){
+	showJoin: function(msg, locked, mode){
 		Chat.locked_nick = locked || null;
+		Chat.join_mode = mode || null;
+
+		var labels = { nick: 'Change your nickname', flag: 'Change your flag' };
+		Chat.join_label.textContent = labels[mode] || 'Join the chat';
 
 		Chat.join_err.textContent = msg || "";
 		Chat.join_pass.hidden = !locked;
@@ -226,7 +251,7 @@ var Chat = {
 
 		if(locked){
 			Chat.join_nick.value = locked;
-		} else if(!Chat.join_nick.value){
+		} else if(mode !== 'flag' && mode !== 'nick' && !Chat.join_nick.value){
 			Chat.join_nick.value = sessionStorage.nick || localStorage.nick || "";
 		}
 
@@ -234,6 +259,7 @@ var Chat = {
 
 		setTimeout(function(){
 			if(locked) Chat.join_pass.focus();
+			else if(mode === 'flag') Chat.join_country.focus();
 			else Chat.join_nick.focus();
 		}, 30);
 	},
@@ -241,6 +267,8 @@ var Chat = {
 	hideJoin: function(){
 		Chat.join.hidden = true;
 		Chat.join_err.textContent = "";
+		Chat.join_label.textContent = 'Join the chat';
+		Chat.join_mode = null;
 		Chat.locked_nick = null;
 		Chat.join_pass.hidden = true;
 		Chat.join_pass.value = "";
@@ -257,6 +285,36 @@ var Chat = {
 
 		Chat.join_err.textContent = "";
 		Chat.login(nick, Chat.join_pass.value, Chat.join_country.value);
+	},
+
+	changeFlag: function(){
+		if(!Chat.is_online || !sessionStorage.nick) return;
+
+		Chat.join_nick.value = sessionStorage.nick;
+		Chat.join_country.value = (Chat.country() || "").toUpperCase();
+		Chat.showJoin("Pick your country, then Join.", null, 'flag');
+	},
+
+	logout: function(){
+		if(!Chat.is_online) return;
+
+		Chat.logging_out = true;
+
+		try { sessionStorage.removeItem('nick'); } catch (e) {}
+		try { localStorage.removeItem('nick'); } catch (e) {}
+
+		Chat.prev_nick = null;
+		Chat.reply = null;
+		Chat.admin = false;
+		Chat.pending = "";
+		Chat.retried = false;
+		Chat.join_nick.value = "";
+		Chat.join_pass.value = "";
+
+		Chat.socket.disconnect();
+		Chat.socket.connect();
+
+		Chat.showJoin("", null, null);
 	},
 
 	login: function(nick, pass, country){
@@ -463,7 +521,9 @@ var Chat = {
 			["Click a message", "to reply", "", ""],
 			["@name", "mention someone", "@", ""],
 			["/me", "italic action", "/me ", ""],
-			["/nick", "change your name", "/nick", ""],
+			["/nick", "change your name", "", "nick"],
+			["Flag", "change your country flag", "", "flag"],
+			["Log out", "leave and pick a new name", "", "logout"],
 			["\ud83d\udcce", "images, GIFs, PDFs, up to 10MB, 5MB for GIFs and PDFs", "", "pick"],
 			["500 characters", "max per message", "", ""]
 		],
@@ -534,6 +594,26 @@ var Chat = {
 
 			if(act === 'pick' && Chat.help.picker){
 				Chat.help.picker.click();
+				return;
+			}
+
+			if(act === 'nick'){
+				Chat.textarea.value = '';
+				Chat.typing.update();
+				Chat.updateCount();
+				Chat.prev_nick = sessionStorage.nick || null;
+				Chat.join_nick.value = "";
+				Chat.showJoin("", null, 'nick');
+				return;
+			}
+
+			if(act === 'flag'){
+				Chat.changeFlag();
+				return;
+			}
+
+			if(act === 'logout'){
+				Chat.logout();
 				return;
 			}
 
@@ -857,7 +937,23 @@ var Chat = {
 			Chat.updateCount();
 			Chat.prev_nick = sessionStorage.nick || null;
 			Chat.join_nick.value = "";
-			Chat.showJoin("Change your nickname:", null);
+			Chat.showJoin("", null, 'nick');
+			return;
+		}
+
+		if(value === "/flag"){
+			Chat.textarea.value = '';
+			Chat.typing.update();
+			Chat.updateCount();
+			Chat.changeFlag();
+			return;
+		}
+
+		if(value === "/logout"){
+			Chat.textarea.value = '';
+			Chat.typing.update();
+			Chat.updateCount();
+			Chat.logout();
 			return;
 		}
 
@@ -1220,7 +1316,7 @@ var Chat = {
 			return;
 		}
 
-		Chat.showJoin(fail || "", null);
+		Chat.showJoin(fail || "", null, null);
 	},
 
 	reload: function(){
@@ -1306,6 +1402,7 @@ var Chat = {
 		Chat.notif.favicon('green');
 		Chat.is_online = true;
 		Chat.retried = false;
+		Chat.logging_out = false;
 
 		document.getElementById('offline').style.display = "none";
 		Chat.msgs_list.innerText = '';
@@ -1319,6 +1416,7 @@ var Chat = {
 		Chat.clearReply();
 		Chat.closeSugg();
 		Chat.help.close();
+		Chat.syncFlagBtn();
 
 		if(sessionStorage.nick || localStorage.nick){
 			Chat.hideJoin();
@@ -1331,7 +1429,10 @@ var Chat = {
 		Chat.notif.favicon('red');
 		Chat.is_online = false;
 
-		document.getElementById('offline').style.display = "block";
+		if(!Chat.logging_out){
+			document.getElementById('offline').style.display = "block";
+		}
+
 		Chat.msgs_list.innerText = '';
 		Chat.typing_list.innerText = '';
 		Chat.users.innerText = '';
@@ -1435,7 +1536,7 @@ var Chat = {
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
 		var st = document.createElement('style');
-		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
+		st.textContent = '#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#flag-btn{min-width:34px;line-height:0}#flag-btn img{width:20px;height:auto;display:block;border-radius:2px;margin:0}#exit-btn{min-width:30px;color:var(--muted);line-height:1}#exit-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
 
 		var st2 = document.createElement('style');
@@ -1472,6 +1573,28 @@ var Chat = {
 			Chat.help.toggle();
 		};
 
+		var flag_btn = document.createElement('button');
+		flag_btn.type = 'button';
+		flag_btn.id = 'flag-btn';
+		flag_btn.title = 'Change your flag';
+		flag_btn.setAttribute('aria-label', 'Change your flag');
+		flag_btn.onclick = function(e){
+			e.stopPropagation();
+			Chat.changeFlag();
+		};
+		Chat.flag_btn = flag_btn;
+
+		var exit_btn = document.createElement('button');
+		exit_btn.type = 'button';
+		exit_btn.id = 'exit-btn';
+		exit_btn.title = 'Log out';
+		exit_btn.setAttribute('aria-label', 'Log out');
+		exit_btn.textContent = '\u23cf';
+		exit_btn.onclick = function(e){
+			e.stopPropagation();
+			Chat.logout();
+		};
+
 		var pop = document.createElement('div');
 		pop.id = 'help-pop';
 
@@ -1483,10 +1606,13 @@ var Chat = {
 		form.insertBefore(help, count);
 		form.insertBefore(attach, help);
 		form.insertBefore(picker, attach);
+		form.insertBefore(flag_btn, count);
+		form.insertBefore(exit_btn, count);
 		form.appendChild(pop);
 
 		Chat.help.picker = picker;
 		Chat.updateCount();
+		Chat.syncFlagBtn();
 
 		document.addEventListener('click', function(e){
 			var p = document.getElementById('help-pop');
@@ -1554,11 +1680,12 @@ var Chat = {
 			var msg = "That name is reserved. Password?";
 			if(data && data.tried) msg = "Wrong password for " + who + ".";
 
-			Chat.showJoin(msg, who);
+			Chat.showJoin(msg, who, null);
 		});
 		Chat.socket.on("nick-ok", function(){
 			Chat.prev_nick = null;
 			Chat.hideJoin();
+			Chat.syncFlagBtn();
 			try { localStorage.setItem('lw-chat-joined', "1"); } catch (e) {}
 		});
 		Chat.socket.on("typing", Chat.typing.event);

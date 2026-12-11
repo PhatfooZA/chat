@@ -308,6 +308,12 @@ var Chat = {
 			return;
 		}
 
+		if(nick.length > 20){
+			Chat.join_err.textContent = "Nicks are limited to 20 characters.";
+			Chat.join_nick.focus();
+			return;
+		}
+
 		Chat.join_err.textContent = "";
 		Chat.login(nick, Chat.join_pass.value, Chat.join_country.value);
 	},
@@ -409,7 +415,7 @@ var Chat = {
 
 	snippet: function(m){
 		if(!m) return "";
-		if(typeof m.text === 'string') return m.text.slice(0, 120);
+		if(typeof m.text === 'string') return m.text.slice(0, 70);
 		if(m.name) return m.name;
 		return "";
 	},
@@ -1130,12 +1136,12 @@ var Chat = {
 
 		if(r.rq && r.rq.i){
 			var q = document.createElement('div');
-			q.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;cursor:pointer';
+			q.style.cssText = 'display:flex;align-items:flex-start;gap:6px;font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;cursor:pointer';
 			q.title = 'Jump to the message';
 
 			var qt = document.createElement('span');
 			qt.textContent = (r.rq.n || '') + ': ' + (r.rq.x || '');
-			qt.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+			qt.style.cssText = 'flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.35;word-break:break-word';
 			q.appendChild(qt);
 
 			if(aimed){
@@ -1523,6 +1529,8 @@ var Chat = {
 				Chat.hideJoin();
 			}
 		};
+
+		Chat.join_nick.maxLength = 20;
 
 		Chat.join_go.onclick = Chat.submitJoin;
 		Chat.join_nick.onkeydown = function(e){

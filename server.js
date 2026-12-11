@@ -17,6 +17,12 @@ let messageCache = [];
 let cache_size = process.env.CACHE_SIZE ?? 0
 const admin_key = process.env.ADMIN_KEY || ""
 
+// Longest nickname the server will accept
+const MAX_NICK_LENGTH = 20
+
+// Longest quoted preview stored with a reply
+const MAX_QUOTE_LENGTH = 70
+
 function parseLocked(raw){
 	const out = {}
 
@@ -62,6 +68,12 @@ io.sockets.on("connection", function(socket){
 
 		if(data.nick == ""){
 			socket.emit("force-login", "Nick can't be empty.");
+			nick = previous;
+			return;
+		}
+
+		if(data.nick.length > MAX_NICK_LENGTH){
+			socket.emit("force-login", "Nicks are limited to " + MAX_NICK_LENGTH + " characters.");
 			nick = previous;
 			return;
 		}
@@ -156,7 +168,7 @@ io.sockets.on("connection", function(socket){
 			msg.rq = {
 				"i": String(data.reply.i).slice(0, 40),
 				"n": String(data.reply.n || "").slice(0, 40),
-				"x": String(data.reply.x || "").slice(0, 140)
+				"x": String(data.reply.x || "").slice(0, MAX_QUOTE_LENGTH)
 			}
 		}
 

@@ -1377,9 +1377,9 @@ var Chat = {
 		render: function(){
 			Chat.users.innerText = '';
 
-			var max = 4;
-			var many = Chat.user.list.length > max;
-			var show = many ? [Chat.user.list.length + " online"] : Chat.user.list;
+			var n = Chat.user.list.length;
+			var many = n > 1;
+			var show = many ? [n + " online"] : Chat.user.list;
 
 			for(var i = 0; i < show.length; i++){
 				var li = document.createElement('li');
@@ -1388,9 +1388,6 @@ var Chat = {
 				if(!many){
 					li.dataset.nick = show[i];
 					li.style.color = Chat.nick_color(show[i]);
-
-					var fl = Chat.flag(Chat.user.flags[show[i]]);
-					if(fl) li.insertBefore(fl, li.firstChild);
 				}
 
 				Chat.users.appendChild(li);

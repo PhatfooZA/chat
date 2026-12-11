@@ -16,6 +16,8 @@ var Chat = {
 	join_go: document.getElementById("join-go"),
 	join_err: document.getElementById("join-err"),
 	join_label: document.querySelector("#join .join__label"),
+	join_card: document.querySelector("#join .join__card"),
+	join_x: null,
 
 	flag_btn: null,
 	join_mode: null,
@@ -245,6 +247,10 @@ var Chat = {
 		var labels = { nick: 'Change your nickname', flag: 'Change your flag' };
 		Chat.join_label.textContent = labels[mode] || 'Join the chat';
 
+		if(Chat.join_x){
+			Chat.join_x.style.display = mode ? 'block' : 'none';
+		}
+
 		Chat.join_err.textContent = msg || "";
 		Chat.join_pass.hidden = !locked;
 		Chat.join_pass.value = "";
@@ -272,6 +278,17 @@ var Chat = {
 		Chat.locked_nick = null;
 		Chat.join_pass.hidden = true;
 		Chat.join_pass.value = "";
+
+		if(Chat.join_x){
+			Chat.join_x.style.display = 'none';
+		}
+
+		// A cancelled change must not leave the picker showing an unapplied country
+		try {
+			Chat.join_country.value = (localStorage.getItem('chat-country') || "").toUpperCase();
+		} catch (e) {}
+
+		Chat.syncFlagBtn();
 	},
 
 	submitJoin: function(){
@@ -522,8 +539,8 @@ var Chat = {
 			["@name", "mention someone", "@", ""],
 			["/me", "italic action", "/me ", ""],
 			["/nick", "change your name", "", "nick"],
-			["Flag", "change your country flag", "", "flag"],
-			["Log out", "leave and pick a new name", "", "logout"],
+			["", "change your country flag", "", "flag"],
+			["", "leave and pick a new name", "", "logout"],
 			["\ud83d\udcce", "images, GIFs, PDFs, up to 10MB, 5MB for GIFs and PDFs", "", "pick"],
 			["500 characters", "max per message", "", ""]
 		],
@@ -556,8 +573,23 @@ var Chat = {
 				b.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 9px;border-radius:8px;cursor:pointer;font-family:inherit';
 
 				var c1 = document.createElement('span');
-				c1.textContent = label;
-				c1.style.cssText = 'display:block;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent)';
+				c1.style.cssText = 'display:block;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);min-width:17px';
+
+				// Show the same icons the composer uses, so the rows map to the buttons
+				if(act === 'flag'){
+					var fi = Chat.flag(Chat.country());
+					if(fi){
+						fi.style.marginRight = '0';
+						fi.style.verticalAlign = '-1px';
+						c1.appendChild(fi);
+					} else {
+						c1.textContent = '\ud83c\udf10';
+					}
+				} else if(act === 'logout'){
+					c1.textContent = '\u23cf';
+				} else {
+					c1.textContent = label;
+				}
 
 				var c2 = document.createElement('span');
 				c2.textContent = note;
@@ -1454,6 +1486,32 @@ var Chat = {
 
 		Chat.fillCountries();
 
+		// Close button on the panel, for cancelling a rename or a flag change
+		var join_x = document.createElement('button');
+		join_x.type = 'button';
+		join_x.id = 'join-x';
+		join_x.textContent = '\u00d7';
+		join_x.title = 'Close';
+		join_x.setAttribute('aria-label', 'Close');
+		join_x.style.display = 'none';
+		join_x.onclick = function(e){
+			e.stopPropagation();
+			Chat.hideJoin();
+		};
+
+		Chat.join_x = join_x;
+
+		if(Chat.join_card){
+			Chat.join_card.style.position = 'relative';
+			Chat.join_card.appendChild(join_x);
+		}
+
+		Chat.join.onclick = function(e){
+			if(e.target === Chat.join && Chat.join_mode){
+				Chat.hideJoin();
+			}
+		};
+
 		Chat.join_go.onclick = Chat.submitJoin;
 		Chat.join_nick.onkeydown = function(e){
 			if(e.key === 'Enter'){
@@ -1536,7 +1594,7 @@ var Chat = {
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
 		var st = document.createElement('style');
-		st.textContent = '#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#flag-btn{min-width:34px;line-height:0}#flag-btn img{width:20px;height:auto;display:block;border-radius:2px;margin:0}#exit-btn{min-width:30px;color:var(--muted);line-height:1}#exit-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
+		st.textContent = '#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#flag-btn{min-width:34px;line-height:0}#flag-btn img{width:20px;height:auto;display:block;border-radius:2px;margin:0}#exit-btn{min-width:30px;color:var(--muted);line-height:1}#exit-btn:hover{color:var(--accent)}#join-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 17px/1 sans-serif;cursor:pointer;line-height:1}#join-x:hover{background:var(--field);color:var(--fg)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
 
 		var st2 = document.createElement('style');
@@ -1625,6 +1683,10 @@ var Chat = {
 		document.addEventListener('keydown', function(e){
 			if(e.key === 'Escape'){
 				Chat.help.close();
+
+				if(!Chat.join.hidden && Chat.join_mode){
+					Chat.hideJoin();
+				}
 			}
 		});
 

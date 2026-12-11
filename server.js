@@ -14,12 +14,9 @@ const io = require("socket.io")(http, {
   maxHttpBufferSize: maxHttpBufferSizeInMb * 1024 * 1024,
 });
 let messageCache = [];
-// default cache size to zero. override in environment
 let cache_size = process.env.CACHE_SIZE ?? 0
-// admin key, unset means only your own messages can be deleted
 const admin_key = process.env.ADMIN_KEY || ""
 
-// Reserved nicks: "nick:password,other:password"
 function parseLocked(raw){
 	const out = {}
 
@@ -47,27 +44,28 @@ http.listen(port, function(){
 });
 
 const users = [];
+const countries = {};
 let msg_id = 1;
 io.sockets.on("connection", function(socket){
 	console.log("New connection!");
 
 	var nick = null;
+	var country = "";
 
 	socket.on("login", function(data){
-		// Security checks
 		data.nick = String(data.nick || "").trim();
 
-		// The nick this socket already holds, if any
 		var previous = nick;
 
-		// If is empty
+		var cc = String(data.c || "").toLowerCase();
+		if(!/^[a-z]{2}$/.test(cc)) cc = "";
+
 		if(data.nick == ""){
 			socket.emit("force-login", "Nick can't be empty.");
 			nick = previous;
 			return;
 		}
 
-		// Reserved nick
 		var want = locked[data.nick.toLowerCase()];
 
 		if(want && data.pass !== want){
@@ -79,7 +77,6 @@ io.sockets.on("connection", function(socket){
 			return;
 		}
 
-		// If is already in, unless it is the nick this socket already holds
 		if(users.indexOf(data.nick) != -1 && data.nick !== previous){
 			socket.emit("force-login", "This nick is already in chat.");
 			nick = previous;
@@ -89,10 +86,11 @@ io.sockets.on("connection", function(socket){
 		var fresh = previous == null;
 		var renamed = !fresh && previous !== data.nick;
 
-		// Renaming: let go of the old nick before taking the new one
 		if(renamed){
 			var at = users.indexOf(previous);
 			if(at != -1) users.splice(at, 1);
+
+			delete countries[previous];
 
 			io.to("main").emit("ul", {
 				"nick": previous
@@ -101,28 +99,28 @@ io.sockets.on("connection", function(socket){
 			console.log("User %s renamed to %s.", previous, data.nick);
 		}
 
-		// Save nick
 		nick = data.nick;
+		country = cc;
+		countries[nick] = cc;
+
 		if(users.indexOf(nick) == -1) users.push(nick);
 
 		console.log("User %s joined.", nick.replace(/(<([^>]+)>)/ig, ""));
 		socket.join("main");
 
-		// Tell everyone, that user joined (or came back under a new name)
 		if(fresh || renamed){
 			io.to("main").emit("ue", {
-				"nick": nick
+				"nick": nick,
+				"c": cc
 			});
 		}
 
-		// History only on a first login, otherwise a rename would replay it
 		if(fresh){
-			// Tell this user who is already in
 			socket.emit("start", {
-				"users": users
+				"users": users,
+				"flags": countries
 			});
 
-			// Send the message cache to the new user
 			console.log(`going to send cache to ${nick}`)
 			socket.emit("previous-msg", {
 				"msgs": messageCache
@@ -133,7 +131,6 @@ io.sockets.on("connection", function(socket){
 	});
 
 	socket.on("send-msg", function(data){
-		// If is logged in
 		if(nick == null){
 			socket.emit("force-login", "You need to be logged in to send message.");
 			return;
@@ -141,18 +138,17 @@ io.sockets.on("connection", function(socket){
 
 		const msg = {
 			"f": nick,
+			"c": country,
 			"m": data.m,
 			"id": "msg_" + (msg_id++),
 			"t": Date.now()
 		}
 
-		// /me action line
 		if(msg.m && typeof msg.m.text === "string" && msg.m.text.indexOf("/me ") === 0){
 			msg.m.text = msg.m.text.slice(4);
 			msg.a = true;
 		}
 
-		// Reply reference
 		if(data.reply && typeof data.reply === "object" && data.reply.i){
 			msg.rq = {
 				"i": String(data.reply.i).slice(0, 40),
@@ -163,10 +159,9 @@ io.sockets.on("connection", function(socket){
 
 		messageCache.push(msg);
 		if(messageCache.length > cache_size){
-			messageCache.shift(); // Remove the oldest message
+			messageCache.shift();
 		}
 
-		// Send everyone message
 		io.to("main").emit("new-msg", msg);
 
 		console.log("User %s sent message.", nick.replace(/(<([^>]+)>)/ig, ""));
@@ -189,7 +184,6 @@ io.sockets.on("connection", function(socket){
 			var own = messageCache[i].f === nick;
 			var admin = admin_key !== "" && data.key === admin_key;
 
-			// Own message, or the right key
 			if(!own && !admin){
 				if(data.key){
 					socket.emit("bad-key");
@@ -204,7 +198,6 @@ io.sockets.on("connection", function(socket){
 	});
 
 	socket.on("typing", function(typing){
-		// Only logged in users
 		if(nick != null){
 			socket.broadcast.to("main").emit("typing", {
 				status: typing,
@@ -219,11 +212,11 @@ io.sockets.on("connection", function(socket){
 		console.log("Got disconnect!");
 
 		if(nick != null){
-			// Remove user from users
 			var at = users.indexOf(nick);
 			if(at != -1) users.splice(at, 1);
 
-			// Tell everyone user left
+			delete countries[nick];
+
 			io.to("main").emit("ul", {
 				"nick": nick
 			});

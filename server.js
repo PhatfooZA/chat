@@ -204,7 +204,7 @@ io.sockets.on("connection", function(socket){
 				nick: nick
 			});
 
-			console.log("%s %s typing.", nick.replace(/(<([^>]+)>)/ig, ""), typing ? "is" : "is not");
+			console.log("%s %s typing.", nick.replace(/(<([^>]+)>)/ig, ""), typing ? "is" : "not");
 		}
 	});
 

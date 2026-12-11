@@ -226,10 +226,8 @@ var Chat = {
 
 		if(locked){
 			Chat.join_nick.value = locked;
-			Chat.join_nick.readOnly = true;
-		} else {
-			Chat.join_nick.readOnly = false;
-			if(!Chat.join_nick.value) Chat.join_nick.value = sessionStorage.nick || localStorage.nick || "";
+		} else if(!Chat.join_nick.value){
+			Chat.join_nick.value = sessionStorage.nick || localStorage.nick || "";
 		}
 
 		Chat.join.hidden = false;
@@ -246,7 +244,6 @@ var Chat = {
 		Chat.locked_nick = null;
 		Chat.join_pass.hidden = true;
 		Chat.join_pass.value = "";
-		Chat.join_nick.readOnly = false;
 	},
 
 	submitJoin: function(){
@@ -859,8 +856,8 @@ var Chat = {
 			Chat.typing.update();
 			Chat.updateCount();
 			Chat.prev_nick = sessionStorage.nick || null;
-			Chat.showJoin("Change your nickname:", null);
 			Chat.join_nick.value = "";
+			Chat.showJoin("Change your nickname:", null);
 			return;
 		}
 

@@ -85,10 +85,6 @@ io.sockets.on("connection", function(socket){
 
 		var fresh = previous == null;
 		var renamed = !fresh && previous !== data.nick;
-		var renamed = !fresh && previous !== data.nick;
-
-		// Same name, new country: tell everyone so their user lists update
-		var recoloured = !fresh && !renamed && country !== cc;
 
 		// Same name, new country: tell everyone so their user lists update
 		var recoloured = !fresh && !renamed && country !== cc;

@@ -604,9 +604,6 @@ var Chat = {
 				b.appendChild(c1);
 				b.appendChild(c2);
 
-				b.onmouseenter = function(){ this.style.background = 'var(--bubble)'; };
-				b.onmouseleave = function(){ this.style.background = 'transparent'; };
-
 				b.onmousedown = (function(text, a){
 					return function(e){
 						e.preventDefault();
@@ -1600,7 +1597,7 @@ var Chat = {
 
 		// One square box for every composer icon, so the row reads as a set
 		var st = document.createElement('style');
-		st.textContent = '#emic_btn,#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:0;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;color:var(--muted)}#emic_btn:hover,#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent);color:var(--accent)}#emic_btn:focus,#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#emic_btn img{width:20px;height:20px;display:block}#attach-btn{font-size:14px}#help-btn{font:600 13px/1 Syne,sans-serif}#flag-btn img{width:20px;height:15px;display:block;border-radius:2px;margin:0}#exit-btn{font-size:15px}#join-nick[readonly]{color:var(--muted);background:transparent}#join-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 17px/1 sans-serif;cursor:pointer;line-height:1}#join-x:hover{background:var(--field);color:var(--fg)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}#help-pop button{display:flex !important;align-items:center;gap:8px;padding:5px 8px !important;min-height:26px}#help-pop button .k{flex:0 0 18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:400 13px/1 sans-serif;color:var(--accent)}#help-pop button .k img{width:16px;height:auto;display:block;border-radius:2px;margin:0}#help-pop button .kt{flex:0 0 auto;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);white-space:nowrap}#help-pop button .d{flex:1 1 auto;min-width:0;font-size:11px;color:var(--muted);line-height:1.3}';
+		st.textContent = '#emic_btn,#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:0;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;color:var(--muted)}#emic_btn:hover,#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent);color:var(--accent)}#emic_btn:focus,#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#emic_btn img{width:20px;height:20px;display:block}#attach-btn{font-size:14px}#help-btn{font:600 13px/1 Syne,sans-serif}#flag-btn img{width:20px;height:15px;display:block;border-radius:2px;margin:0}#exit-btn{font-size:15px}#join-nick[readonly]{color:var(--muted);background:transparent}#join-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 17px/1 sans-serif;cursor:pointer;line-height:1}#join-x:hover{background:var(--field);color:var(--fg)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}#help-pop button{display:flex !important;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:inherit;font-family:inherit;padding:5px 8px !important;min-height:26px;border-radius:8px}#help-pop button .k{flex:0 0 18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:400 15px/1 sans-serif;color:var(--accent)}#help-pop button .k img{width:16px;height:auto;display:block;border-radius:2px;margin:0}#help-pop button .kt{flex:0 0 auto;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);white-space:nowrap}#help-pop button .d{flex:1 1 auto;min-width:0;font-size:11px;color:var(--muted);line-height:1.3}';
 		document.head.appendChild(st);
 
 		var st2 = document.createElement('style');
@@ -1670,7 +1667,7 @@ var Chat = {
 		form.insertBefore(help, count);
 		form.insertBefore(attach, help);
 		form.insertBefore(picker, attach);
-		form.insertBefore(flag_btn, count);
+		form.insertBefore(flag_btn, help);
 		form.insertBefore(exit_btn, count);
 		form.appendChild(pop);
 

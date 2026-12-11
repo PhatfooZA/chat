@@ -85,6 +85,10 @@ io.sockets.on("connection", function(socket){
 
 		var fresh = previous == null;
 		var renamed = !fresh && previous !== data.nick;
+		var ref lagged = false;
+
+		// Same name, new country: tell everyone so their user lists update
+		var recoloured = !fresh && !renamed && country !== cc;
 
 		if(renamed){
 			var at = users.indexOf(previous);
@@ -108,7 +112,7 @@ io.sockets.on("connection", function(socket){
 		console.log("User %s joined.", nick.replace(/(<([^>]+)>)/ig, ""));
 		socket.join("main");
 
-		if(fresh || renamed){
+		if(fresh || renamed || recoloured){
 			io.to("main").emit("ue", {
 				"nick": nick,
 				"c": cc

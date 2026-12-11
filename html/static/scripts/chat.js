@@ -247,6 +247,9 @@ var Chat = {
 		var labels = { nick: 'Change your nickname', flag: 'Change your flag' };
 		Chat.join_label.textContent = labels[mode] || 'Join the chat';
 
+		// "Join" only makes sense on the way in
+		Chat.join_go.textContent = mode ? 'Save' : 'Join';
+
 		if(Chat.join_x){
 			Chat.join_x.style.display = mode ? 'block' : 'none';
 		}
@@ -277,6 +280,7 @@ var Chat = {
 		Chat.join.hidden = true;
 		Chat.join_err.textContent = "";
 		Chat.join_label.textContent = 'Join the chat';
+		Chat.join_go.textContent = 'Join';
 		Chat.join_mode = null;
 		Chat.locked_nick = null;
 		Chat.join_pass.hidden = true;

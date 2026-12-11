@@ -251,6 +251,9 @@ var Chat = {
 			Chat.join_x.style.display = mode ? 'block' : 'none';
 		}
 
+		// The flag panel only changes the flag, so the name is fixed there
+		Chat.join_nick.readOnly = (mode === 'flag');
+
 		Chat.join_err.textContent = msg || "";
 		Chat.join_pass.hidden = !locked;
 		Chat.join_pass.value = "";
@@ -278,6 +281,7 @@ var Chat = {
 		Chat.locked_nick = null;
 		Chat.join_pass.hidden = true;
 		Chat.join_pass.value = "";
+		Chat.join_nick.readOnly = false;
 
 		if(Chat.join_x){
 			Chat.join_x.style.display = 'none';
@@ -309,7 +313,7 @@ var Chat = {
 
 		Chat.join_nick.value = sessionStorage.nick;
 		Chat.join_country.value = (Chat.country() || "").toUpperCase();
-		Chat.showJoin("Pick your country, then Join.", null, 'flag');
+		Chat.showJoin("", null, 'flag');
 	},
 
 	logout: function(){
@@ -541,7 +545,7 @@ var Chat = {
 			["/nick", "change your name", "", "nick"],
 			["", "change your country flag", "", "flag"],
 			["", "leave and pick a new name", "", "logout"],
-			["\ud83d\udcce", "images, GIFs, PDFs, up to 10MB, 5MB for GIFs and PDFs", "", "pick"],
+			["", "images, GIFs, PDFs, up to 10MB, 5MB for GIFs and PDFs", "", "pick"],
 			["500 characters", "max per message", "", ""]
 		],
 
@@ -570,30 +574,32 @@ var Chat = {
 
 				var b = document.createElement('button');
 				b.type = 'button';
-				b.style.cssText = 'display:block;width:100%;text-align:left;border:0;background:transparent;padding:7px 9px;border-radius:8px;cursor:pointer;font-family:inherit';
 
 				var c1 = document.createElement('span');
-				c1.style.cssText = 'display:block;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);min-width:17px';
+				var c2 = document.createElement('span');
+				c2.className = 'd';
+				c2.textContent = note;
 
-				// Show the same icons the composer uses, so the rows map to the buttons
+				// Same icons as the composer, in a fixed column so rows line up
 				if(act === 'flag'){
+					c1.className = 'k';
 					var fi = Chat.flag(Chat.country());
 					if(fi){
 						fi.style.marginRight = '0';
-						fi.style.verticalAlign = '-1px';
 						c1.appendChild(fi);
 					} else {
 						c1.textContent = '\ud83c\udf10';
 					}
 				} else if(act === 'logout'){
+					c1.className = 'k';
 					c1.textContent = '\u23cf';
+				} else if(act === 'pick'){
+					c1.className = 'k';
+					c1.textContent = '\ud83d\udcce';
 				} else {
+					c1.className = 'kt';
 					c1.textContent = label;
 				}
-
-				var c2 = document.createElement('span');
-				c2.textContent = note;
-				c2.style.cssText = 'display:block;font-size:11px;color:var(--muted)';
 
 				b.appendChild(c1);
 				b.appendChild(c2);
@@ -1486,7 +1492,6 @@ var Chat = {
 
 		Chat.fillCountries();
 
-		// Close button on the panel, for cancelling a rename or a flag change
 		var join_x = document.createElement('button');
 		join_x.type = 'button';
 		join_x.id = 'join-x';
@@ -1593,12 +1598,13 @@ var Chat = {
 		flag.textContent = 'admin';
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
+		// One square box for every composer icon, so the row reads as a set
 		var st = document.createElement('style');
-		st.textContent = '#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#flag-btn{min-width:34px;line-height:0}#flag-btn img{width:20px;height:auto;display:block;border-radius:2px;margin:0}#exit-btn{min-width:30px;color:var(--muted);line-height:1}#exit-btn:hover{color:var(--accent)}#join-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 17px/1 sans-serif;cursor:pointer;line-height:1}#join-x:hover{background:var(--field);color:var(--fg)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
+		st.textContent = '#emic_btn,#attach-btn,#help-btn,#flag-btn,#exit-btn{order:2;margin:0;padding:0;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;color:var(--muted)}#emic_btn:hover,#attach-btn:hover,#help-btn:hover,#flag-btn:hover,#exit-btn:hover{border-color:var(--accent);color:var(--accent)}#emic_btn:focus,#attach-btn:focus,#help-btn:focus,#flag-btn:focus,#exit-btn:focus{outline:0;border-color:var(--accent)}#emic_btn img{width:20px;height:20px;display:block}#attach-btn{font-size:14px}#help-btn{font:600 13px/1 Syne,sans-serif}#flag-btn img{width:20px;height:15px;display:block;border-radius:2px;margin:0}#exit-btn{font-size:15px}#join-nick[readonly]{color:var(--muted);background:transparent}#join-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);font:600 17px/1 sans-serif;cursor:pointer;line-height:1}#join-x:hover{background:var(--field);color:var(--fg)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}#help-pop button{display:flex !important;align-items:center;gap:8px;padding:5px 8px !important;min-height:26px}#help-pop button .k{flex:0 0 18px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:400 13px/1 sans-serif;color:var(--accent)}#help-pop button .k img{width:16px;height:auto;display:block;border-radius:2px;margin:0}#help-pop button .kt{flex:0 0 auto;font:600 12px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--accent);white-space:nowrap}#help-pop button .d{flex:1 1 auto;min-width:0;font-size:11px;color:var(--muted);line-height:1.3}';
 		document.head.appendChild(st);
 
 		var st2 = document.createElement('style');
-		st2.textContent = '#help-pop{max-height:calc(100vh - 16px);overflow:auto;padding:5px}#help-pop button{display:flex !important;gap:7px;align-items:baseline;padding:4px 7px !important}#help-pop button span:first-child{flex:0 0 auto;white-space:nowrap}#help-pop button span:last-child{flex:1 1 auto;min-width:0;line-height:1.25}';
+		st2.textContent = '#help-pop{max-height:calc(100vh - 16px);overflow:auto;padding:5px}';
 		document.head.appendChild(st2);
 
 		var picker = document.createElement('input');

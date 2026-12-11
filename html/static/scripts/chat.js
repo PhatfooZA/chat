@@ -9,6 +9,15 @@ var Chat = {
 	textarea: document.getElementById("form_input"),
 	send_btn: document.getElementById("send"),
 
+	join: document.getElementById("join"),
+	join_nick: document.getElementById("join-nick"),
+	join_pass: document.getElementById("join-pass"),
+	join_country: document.getElementById("join-country"),
+	join_go: document.getElementById("join-go"),
+	join_err: document.getElementById("join-err"),
+
+	locked_nick: null,
+
 	is_focused: false,
 	is_online: false,
 	is_typing: false,
@@ -132,8 +141,133 @@ var Chat = {
 		try { return localStorage.getItem('chat-pass:' + nick.toLowerCase()) || ""; } catch (e) { return ""; }
 	},
 
-	login: function(nick, pass){
+	country: function(){
+		try {
+			var c = (Chat.join_country && Chat.join_country.value) || localStorage.getItem('chat-country') || "";
+			return /^[a-z]{2}$/i.test(c) ? c.toLowerCase() : "";
+		} catch (e) {
+			return "";
+		}
+	},
+
+	flag: function(cc){
+		if(!cc || !/^[a-z]{2}$/i.test(cc)) return null;
+
+		var img = document.createElement('img');
+		img.className = 'flag';
+		img.src = 'https://flagcdn.com/20x15/' + cc.toLowerCase() + '.png';
+		img.alt = cc.toUpperCase();
+		img.loading = 'lazy';
+
+		return img;
+	},
+
+	fillCountries: function(){
+		if(!Chat.join_country) return;
+
+		var list = [];
+		var dn = null;
+
+		try { dn = new Intl.DisplayNames([navigator.language || 'en'], { type: 'region' }); } catch (e) {}
+
+		if(typeof Intl.supportedValuesOf === 'function'){
+			try { list = Intl.supportedValuesOf('region'); } catch (e) {}
+		}
+
+		if(!list.length){
+			list = ['ZA','GB','US','AU','NZ','IE','CA','DE','FR','NL','BE','ES','IT','PT','SE','NO','DK','FI','PL','BR','AR','MX','IN','JP','KR','CN','SG','AE','IL','KE','NG','GH','EG','TR','GR','CH','AT','CZ','RO','HU','UA','RU','TH','PH','ID','MY','VN','CL','CO','PE','SA','PK','BD','LK','MU','BW','NA','ZW','TZ','UG','RW','SN','CM','ET'];
+		}
+
+		var pairs = [];
+
+		for(var i = 0; i < list.length; i++){
+			var code = String(list[i]).toUpperCase();
+			if(!/^[A-Z]{2}$/.test(code)) continue;
+
+			var name = code;
+			if(dn){ try { name = dn.of(code) || code; } catch (e) {} }
+
+			pairs.push([code, name]);
+		}
+
+		pairs.sort(function(a, b){ return a[1].localeCompare(b[1]); });
+
+		Chat.join_country.textContent = '';
+
+		var none = document.createElement('option');
+		none.value = "";
+		none.textContent = "No flag";
+		Chat.join_country.appendChild(none);
+
+		for(var j = 0; j < pairs.length; j++){
+			var o = document.createElement('option');
+			o.value = pairs[j][0];
+			o.textContent = pairs[j][0] + " \u00b7 " + pairs[j][1];
+			Chat.join_country.appendChild(o);
+		}
+
+		var pick = "";
+		try { pick = localStorage.getItem('chat-country') || ""; } catch (e) {}
+
+		if(!pick){
+			var m = (navigator.language || "").match(/[-_]([A-Za-z]{2})$/);
+			if(m) pick = m[1];
+		}
+
+		Chat.join_country.value = pick.toUpperCase();
+	},
+
+	showJoin: function(msg, locked){
+		Chat.locked_nick = locked || null;
+
+		Chat.join_err.textContent = msg || "";
+		Chat.join_pass.hidden = !locked;
+		Chat.join_pass.value = "";
+
+		if(locked){
+			Chat.join_nick.value = locked;
+			Chat.join_nick.readOnly = true;
+		} else {
+			Chat.join_nick.readOnly = false;
+			if(!Chat.join_nick.value) Chat.join_nick.value = sessionStorage.nick || localStorage.nick || "";
+		}
+
+		Chat.join.hidden = false;
+
+		setTimeout(function(){
+			if(locked) Chat.join_pass.focus();
+			else Chat.join_nick.focus();
+		}, 30);
+	},
+
+	hideJoin: function(){
+		Chat.join.hidden = true;
+		Chat.join_err.textContent = "";
+		Chat.locked_nick = null;
+		Chat.join_pass.hidden = true;
+		Chat.join_pass.value = "";
+		Chat.join_nick.readOnly = false;
+	},
+
+	submitJoin: function(){
+		var nick = Chat.join_nick.value.trim();
+
+		if(!nick){
+			Chat.join_err.textContent = "Pick a nickname.";
+			Chat.join_nick.focus();
+			return;
+		}
+
+		Chat.join_err.textContent = "";
+		Chat.login(nick, Chat.join_pass.value, Chat.join_country.value);
+	},
+
+	login: function(nick, pass, country){
 		sessionStorage.nick = localStorage.nick = nick;
+
+		if(typeof country === "string" && /^[a-z]{2}$/i.test(country)){
+			try { localStorage.setItem('chat-country', country.toLowerCase()); } catch (e) {}
+		}
 
 		if(typeof pass === "string" && pass){
 			try { localStorage.setItem('chat-pass:' + nick.toLowerCase(), pass); } catch (e) {}
@@ -141,7 +275,8 @@ var Chat = {
 
 		Chat.socket.emit("login", {
 			nick: nick,
-			pass: Chat.pass(nick)
+			pass: Chat.pass(nick),
+			c: Chat.country()
 		});
 	},
 
@@ -153,7 +288,6 @@ var Chat = {
 	mark: function(row){
 		if(row.querySelector('button.del')) return;
 
-		// Pin the button to the bubble itself, not the full-width row
 		var host = row.querySelector('.message') || row;
 
 		var x = document.createElement('button');
@@ -390,7 +524,6 @@ var Chat = {
 
 			pop.style.display = 'block';
 
-			// Sit directly above the ? button, nudged left if it would overflow
 			var btn = document.getElementById('help-btn');
 			var f = Chat.textarea.parentNode;
 			var x = btn ? btn.offsetLeft : 14;
@@ -488,7 +621,6 @@ var Chat = {
 			return;
 		}
 
-		// GIFs keep their animation and PDFs stay as they are
 		if(isGif || isPdf){
 			if(file.size > 5242880){
 				alert("Max size for GIFs and PDFs is 5MB");
@@ -514,7 +646,6 @@ var Chat = {
 			return;
 		}
 
-		// Still images are downscaled
 		if(file.size > 10485760){
 			alert("Max size for images is 10MB");
 			return;
@@ -570,7 +701,6 @@ var Chat = {
 			return Chat.notif.enabled = !Chat.notif.enabled;
 		},
 
-		// Title time-out
 		ttout: undefined,
 		ptout: undefined,
 
@@ -578,7 +708,6 @@ var Chat = {
 		msgs: 0,
 		asked: false,
 
-		// Beep notification
 		beep: undefined,
 		beep_create: function(){
 			var audiotypes = {
@@ -615,17 +744,13 @@ var Chat = {
 			}
 		},
 
-		// Create new notification
 		create: function(from, message){
-			// If is focused, no notification
 			if(Chat.is_focused || !Chat.notif.enabled){
 				return;
 			}
 
-			// Increase number in title
 			Chat.notif.msgs++;
 
-			// Create new ttout, if there is not any
 			try { Chat.notif.favicon('blue'); } catch (e) {}
 			document.title = '(' + Chat.notif.msgs + ') ' + Chat.new_title;
 
@@ -641,12 +766,10 @@ var Chat = {
 				}, 1500);
 			}
 
-			// No beep for history, otherwise joining fires one per cached message
 			if(!Chat.loading_history && Chat.notif.beep){
 				try { Chat.notif.beep.playclip(); } catch (e) {}
 			}
 
-			// Not every browser context has the Notification API
 			if(typeof Notification === "undefined"){
 				return;
 			}
@@ -662,7 +785,6 @@ var Chat = {
 
 				Chat.notif.clear();
 
-				// Strip tags
 				from = from.replace(/(<([^>]+)>)/ig, "");
 				var body = (message && typeof message.text === "string")
 					? message.text.replace(/(<([^>]+)>)/ig, "")
@@ -680,7 +802,6 @@ var Chat = {
 			} catch (e) {}
 		},
 
-		// Somebody aimed a message at you while you are already looking at the chat
 		ping: function(){
 			if(!Chat.notif.enabled || !Chat.is_focused){
 				return;
@@ -704,7 +825,6 @@ var Chat = {
 			}, 4000);
 		},
 
-		// Clear notification
 		clear: function(){
 			typeof Chat.notif.active === "undefined" || Chat.notif.active.close();
 		},
@@ -734,17 +854,16 @@ var Chat = {
 		var value = Chat.textarea.value.trim();
 		if(value == "") return;
 
-		// Change nickname
 		if(value === "/nick"){
 			Chat.textarea.value = '';
 			Chat.typing.update();
 			Chat.updateCount();
 			Chat.prev_nick = sessionStorage.nick || null;
-			Chat.force_login("Change your nickname:", true);
+			Chat.showJoin("Change your nickname:", null);
+			Chat.join_nick.value = "";
 			return;
 		}
 
-		// Admin mode on or off
 		if(value === "/admin"){
 			Chat.textarea.value = '';
 			Chat.typing.update();
@@ -765,7 +884,6 @@ var Chat = {
 			return;
 		}
 
-		// Too long to send
 		if(value.length > Chat.max){
 			Chat.updateCount();
 			Chat.textarea.focus();
@@ -809,7 +927,6 @@ var Chat = {
 
 			Chat.typing.objects[nick] = li;
 
-			// Scroll to new message
 			Chat.scroll();
 		},
 
@@ -844,7 +961,6 @@ var Chat = {
 		const fromSelf = sessionStorage.nick == r.f;
 		const stick = Chat.loading_history || fromSelf || Chat.near_bottom();
 
-		// Was this aimed at me?
 		var aimed = false;
 		var my_nick = sessionStorage.nick || "";
 
@@ -857,7 +973,6 @@ var Chat = {
 			}
 		}
 
-		// Notify user
 		try { Chat.notif.create(r.f, r.m); } catch (e) {}
 
 		var li = document.createElement('div');
@@ -868,6 +983,10 @@ var Chat = {
 		prefix.innerText = r.f;
 		prefix.dataset.nick = r.f;
 		prefix.style.color = Chat.nick_color(r.f);
+
+		var fl = Chat.flag(r.c);
+		if(fl) prefix.appendChild(fl);
+
 		li.appendChild(prefix);
 
 		if(Chat.last_sent_nick === r.f){
@@ -877,7 +996,6 @@ var Chat = {
 			Chat.last_sent_nick = r.f;
 		}
 
-		// Quoted message
 		if(r.rq && r.rq.i){
 			var q = document.createElement('div');
 			q.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);border-left:2px solid var(--line);padding:1px 0 1px 7px;margin:0 0 4px;max-width:100%;cursor:pointer';
@@ -920,7 +1038,6 @@ var Chat = {
 
 		li.appendChild(msg);
 
-		// Images sit without a bubble, capped small, and open in a lightbox
 		var pic = body.querySelector('img');
 		if(pic){
 			pic.style.display = 'block';
@@ -940,7 +1057,6 @@ var Chat = {
 			msg.style.padding = '0';
 		}
 
-		// Timestamp
 		if(r.t){
 			var suffix = document.createElement('span');
 			suffix.className = 'suffix';
@@ -968,12 +1084,10 @@ var Chat = {
 			c.classList.add('message-from-self');
 		}
 
-		// Only admins get delete buttons
 		if(Chat.admin){
 			Chat.mark(c);
 		}
 
-		// /me action line
 		if(r.a){
 			var who = document.createElement('span');
 			who.textContent = r.f + ' ';
@@ -987,19 +1101,15 @@ var Chat = {
 			c.classList.remove('message-from-self');
 		}
 
-		// Prepend because flex-direction: column-reverse
 		Chat.msgs_list.prepend(c);
 
-		// Drop the oldest nodes so long sessions stay light
 		Chat.trim();
 
-		// Draw attention when the message was aimed at me
 		if(aimed){
 			try { Chat.notif.ping(); } catch (e) {}
 			Chat.flash(c);
 		}
 
-		// Only jump down if the reader is already at the bottom
 		if(stick){
 			Chat.pill(false);
 			Chat.scroll();
@@ -1007,7 +1117,6 @@ var Chat = {
 			Chat.pill(true);
 		}
 
-		// Tell the embedding page so it can badge a collapsed card
 		if(!Chat.loading_history){
 			try {
 				var preview = "";
@@ -1025,23 +1134,18 @@ var Chat = {
 	append_msg: function(el, msg){
 		if(!msg) return;
 
-		// If is object
 		if(typeof msg.text !== 'undefined'){
-			// Escape HTML
 			el.innerText = msg.text;
 			var text = el.innerHTML;
 
-			// Parse urls
 			text = text.replace(/(https?:\/\/[^\s]+)/g, function(url, a, b){
 				var link = document.createElement('a');
 				link.target = "_blank";
 
-				// Un-escape
 				link.innerHTML = url;
 				url = link.innerText;
 				link.href = url;
 
-				// If link is image
 				if(url.match(/.(png|jpe?g|gifv?)([?#].*)?$/g)){
 					var img = document.createElement('img');
 					img.style = 'max-width:100%;';
@@ -1058,14 +1162,12 @@ var Chat = {
 				text = Emic.replace(text);
 			}
 
-			// Mentions
 			text = Chat.mention(text, el.className.indexOf("out") > -1);
 
 			el.innerHTML = text;
 		}
 
 		if(typeof msg.type !== 'undefined'){
-			// Image
 			if(msg.type.match(/image.*/)){
 				var img = document.createElement('img');
 				img.style = 'max-width:100%;';
@@ -1074,7 +1176,6 @@ var Chat = {
 				return;
 			}
 
-			// Audio / Video
 			if(m = msg.type.match(/(audio|video).*/)){
 				var audio = document.createElement(m[1]);
 				audio.controls = 'controls';
@@ -1088,7 +1189,6 @@ var Chat = {
 				return;
 			}
 
-			// Default (files, PDFs)
 			var link = document.createElement('a');
 			link.href = msg.url;
 			link.download = msg.name;
@@ -1104,20 +1204,17 @@ var Chat = {
 	force_login: function(fail, quiet){
 		var stored = sessionStorage.nick || localStorage.nick || "";
 
-		// A rename that was refused: go back to the nick we already had
 		if(typeof fail !== "undefined" && Chat.prev_nick){
 			stored = Chat.prev_nick;
 			sessionStorage.nick = localStorage.nick = stored;
 			Chat.prev_nick = null;
 		}
 
-		// Log in silently when the nick is already known and nothing was rejected
 		if(typeof fail === "undefined" && stored){
 			Chat.login(stored);
 			return;
 		}
 
-		// Nick may still be held by the previous connection on a quick refresh
 		if(fail && /already in chat/i.test(fail) && stored && !Chat.retried){
 			Chat.retried = true;
 			setTimeout(function(){
@@ -1126,17 +1223,7 @@ var Chat = {
 			return;
 		}
 
-		if(typeof fail !== "undefined" && !quiet){
-			alert(fail);
-		}
-
-		var answer = prompt("Your nick:", stored);
-		if(answer === null) return;
-
-		var nick = answer.trim();
-		if(nick){
-			Chat.login(nick);
-		}
+		Chat.showJoin(fail || "", null);
 	},
 
 	reload: function(){
@@ -1147,6 +1234,7 @@ var Chat = {
 
 	user: {
 		list: [],
+		flags: {},
 
 		render: function(){
 			Chat.users.innerText = '';
@@ -1162,6 +1250,9 @@ var Chat = {
 				if(!many){
 					li.dataset.nick = show[i];
 					li.style.color = Chat.nick_color(show[i]);
+
+					var fl = Chat.flag(Chat.user.flags[show[i]]);
+					if(fl) li.insertBefore(fl, li.firstChild);
 				}
 
 				Chat.users.appendChild(li);
@@ -1170,9 +1261,9 @@ var Chat = {
 			Chat.users.title = Chat.user.list.join(", ");
 		},
 
-		// Load all users
 		start: function(r){
 			Chat.user.list = r.users.slice();
+			Chat.user.flags = r.flags || {};
 			Chat.user.render();
 		},
 
@@ -1186,7 +1277,6 @@ var Chat = {
 			Chat.loading_history = false;
 		},
 
-		// User joined room
 		enter: function(r){
 			console.log("User " + r.nick + " joined.");
 
@@ -1194,25 +1284,28 @@ var Chat = {
 				Chat.user.list.push(r.nick);
 			}
 
+			if(r.c){
+				Chat.user.flags[r.nick] = r.c;
+			}
+
 			Chat.user.render();
 		},
 
-		// User left room
 		leave: function(r){
 			console.log("User " + r.nick + " left.");
 
-			// Is not typing
 			Chat.typing.remove(r.nick);
 
 			Chat.user.list = Chat.user.list.filter(function(n){
 				return n !== r.nick;
 			});
 
+			delete Chat.user.flags[r.nick];
+
 			Chat.user.render();
 		}
 	},
 	connect: function(){
-		// Set green favicon
 		Chat.notif.favicon('green');
 		Chat.is_online = true;
 		Chat.retried = false;
@@ -1224,17 +1317,20 @@ var Chat = {
 		Chat.last_sent_nick = '';
 
 		Chat.user.list = [];
+		Chat.user.flags = {};
 		Chat.pill(false);
 		Chat.clearReply();
 		Chat.closeSugg();
 		Chat.help.close();
 
-		// force user to login
+		if(sessionStorage.nick || localStorage.nick){
+			Chat.hideJoin();
+		}
+
 		Chat.force_login();
 	},
 
 	disconnect: function(){
-		// Set green favicon
 		Chat.notif.favicon('red');
 		Chat.is_online = false;
 
@@ -1243,59 +1339,64 @@ var Chat = {
 		Chat.typing_list.innerText = '';
 		Chat.users.innerText = '';
 		Chat.user.list = [];
+		Chat.user.flags = {};
 		Chat.pill(false);
 		Chat.closeSugg();
 		Chat.help.close();
 	},
 	init: function(socket){
-		// Set green favicon
 		Chat.notif.favicon('red');
 
-		// Room for the delete buttons, without a horizontal scrollbar
 		Chat.msgs_list.style.overflowX = 'hidden';
 		Chat.msgs_list.style.paddingRight = '8px';
 
-		// Connect to socket.io
 		Chat.socket = socket || io();
 
-		// Create beep object
 		Chat.notif.beep = Chat.notif.beep_create();
 
-		// On focus
+		Chat.fillCountries();
+
+		Chat.join_go.onclick = Chat.submitJoin;
+		Chat.join_nick.onkeydown = function(e){
+			if(e.key === 'Enter'){
+				e.preventDefault();
+				Chat.submitJoin();
+			}
+		};
+		Chat.join_pass.onkeydown = function(e){
+			if(e.key === 'Enter'){
+				e.preventDefault();
+				Chat.submitJoin();
+			}
+		};
+
 		window.addEventListener('focus', function(){
 			Chat.is_focused = true;
 
-			// If chat is not online, dont care.
 			if(!Chat.is_online){
 				return;
 			}
 
-			// Clear ttout, if there was
 			typeof Chat.notif.ttout === "undefined" || clearInterval(Chat.notif.ttout);
 			Chat.notif.ttout = undefined;
 
-			// Clear notifications
 			Chat.notif.clear();
 			Chat.notif.msgs = 0;
 			Chat.notif.favicon('green');
 
-			// Set back page title
 			document.title = Chat.original_title;
 		});
 
-		// On blur
 		window.addEventListener('blur', function(){
 			Chat.is_focused = false;
 		});
 
-		// Re-tint names when the embed flips the theme
 		window.addEventListener('message', function(e){
 			if(e.data && e.data.type === 'theme'){
 				Chat.recolor();
 			}
 		});
 
-		// Clicking a mention drops it into the composer
 		Chat.msgs_list.addEventListener('click', function(e){
 			var t = e.target.closest ? e.target.closest('[data-mention]') : null;
 			if(!t) return;
@@ -1307,14 +1408,12 @@ var Chat = {
 			Chat.updateCount();
 		});
 
-		// Hide the pill once the reader reaches the bottom
 		Chat.chat_box.addEventListener('scroll', function(){
 			if(Chat.near_bottom()){
 				Chat.pill(false);
 			}
 		}, { passive: true });
 
-		// Composer extras
 		var form = Chat.textarea.parentNode;
 
 		var reply = document.createElement('div');
@@ -1338,12 +1437,10 @@ var Chat = {
 		flag.textContent = 'admin';
 		flag.style.cssText = 'order:2;font:600 10px/1 Syne,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ff21a2;display:none';
 
-		// Shared look for the composer buttons, plus the commands card
 		var st = document.createElement('style');
 		st.textContent = '#attach-btn,#help-btn{order:2;margin:0;padding:6px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;cursor:pointer;line-height:1;font-size:15px}#attach-btn:hover,#help-btn:hover{border-color:var(--accent)}#attach-btn:focus,#help-btn:focus{outline:0;border-color:var(--accent)}#help-btn{min-width:30px;font:600 13px/1 Syne,sans-serif;color:var(--muted)}#help-btn:hover{color:var(--accent)}#help-pop{position:absolute;left:14px;bottom:100%;margin-bottom:6px;width:250px;max-width:calc(100% - 28px);max-height:230px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 6px 24px rgba(0,0,0,.14);display:none;z-index:30}';
 		document.head.appendChild(st);
 
-		// The card must never hide a row: no fixed height, one compact line each
 		var st2 = document.createElement('style');
 		st2.textContent = '#help-pop{max-height:calc(100vh - 16px);overflow:auto;padding:5px}#help-pop button{display:flex !important;gap:7px;align-items:baseline;padding:4px 7px !important}#help-pop button span:first-child{flex:0 0 auto;white-space:nowrap}#help-pop button span:last-child{flex:1 1 auto;min-width:0;line-height:1.25}';
 		document.head.appendChild(st2);
@@ -1394,7 +1491,6 @@ var Chat = {
 		Chat.help.picker = picker;
 		Chat.updateCount();
 
-		// Tap outside the card or press Escape to dismiss it
 		document.addEventListener('click', function(e){
 			var p = document.getElementById('help-pop');
 			var b = document.getElementById('help-btn');
@@ -1409,7 +1505,6 @@ var Chat = {
 			}
 		});
 
-		// Paste an image straight into the composer
 		Chat.textarea.addEventListener('paste', function(e){
 			var items = e.clipboardData && e.clipboardData.files;
 			if(!items || !items.length) return;
@@ -1422,10 +1517,8 @@ var Chat = {
 			}
 		});
 
-		// On click send message
 		Chat.send_btn.onclick = Chat.send_event;
 
-		// Keys: suggestion list first, then send
 		Chat.textarea.onkeydown = function(e){
 			if(Chat.sugg.open){
 				if(e.key === 'ArrowDown'){ e.preventDefault(); Chat.moveSugg(1); return false; }
@@ -1442,7 +1535,6 @@ var Chat = {
 
 			var key = e.keyCode || window.event.keyCode;
 
-			// If the user has pressed enter
 			if(key === 13){
 				Chat.send_event();
 				return false;
@@ -1451,7 +1543,6 @@ var Chat = {
 			return true;
 		};
 
-		// Typing indicator, suggestions and length counter
 		Chat.textarea.onkeyup = function(){
 			Chat.typing.update();
 			Chat.suggest();
@@ -1463,20 +1554,15 @@ var Chat = {
 		Chat.socket.on("nick-locked", function(data){
 			var who = data && data.nick ? data.nick : "";
 
-			if(data && data.tried){
-				alert("Wrong password for " + who + ".");
-			}
+			var msg = "That name is reserved. Password?";
+			if(data && data.tried) msg = "Wrong password for " + who + ".";
 
-			var p = prompt("Password for " + who + ":", "");
-			if(p === null || p.trim() === ""){
-				Chat.force_login("Pick a different nick.", true);
-				return;
-			}
-
-			Chat.login(who, p.trim());
+			Chat.showJoin(msg, who);
 		});
 		Chat.socket.on("nick-ok", function(){
 			Chat.prev_nick = null;
+			Chat.hideJoin();
+			try { localStorage.setItem('lw-chat-joined', "1"); } catch (e) {}
 		});
 		Chat.socket.on("typing", Chat.typing.event);
 		Chat.socket.on("new-msg", Chat.new_msg);

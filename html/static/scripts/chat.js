@@ -409,7 +409,7 @@ var Chat = {
 
 	snippet: function(m){
 		if(!m) return "";
-		if(typeof m.text === "string") return m.text.slice(0, 120);
+		if(typeof m.text === 'string') return m.text.slice(0, 120);
 		if(m.name) return m.name;
 		return "";
 	},
@@ -1443,6 +1443,9 @@ var Chat = {
 		Chat.retried = false;
 		Chat.logging_out = false;
 
+		// Tell the card in Ghost that the chat is live
+		try { window.parent.postMessage({ type: 'status', online: true }, '*'); } catch (e) {}
+
 		document.getElementById('offline').style.display = "none";
 		Chat.msgs_list.innerText = '';
 		Chat.typing_list.innerText = '';
@@ -1467,6 +1470,9 @@ var Chat = {
 	disconnect: function(){
 		Chat.notif.favicon('red');
 		Chat.is_online = false;
+
+		// Tell the card in Ghost that the chat has dropped
+		try { window.parent.postMessage({ type: 'status', online: false }, '*'); } catch (e) {}
 
 		if(!Chat.logging_out){
 			document.getElementById('offline').style.display = "block";

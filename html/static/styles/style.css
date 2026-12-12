@@ -248,30 +248,46 @@ a:hover {
 
 #emic {
 	position: absolute;
+	left: 0;
+	bottom: 100%;
+	margin: 0 0 8px;
+	padding: 7px;
+	width: 284px;
+	max-width: 100%;
+	max-height: 226px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 	border: 1px solid var(--line);
-	border-radius: 12px;
+	border-radius: 14px;
 	background: var(--bg);
-	width: 250px;
-	height: 210px;
-	margin: 0;
-	padding: 0;
-	font-size: 0;
-	overflow: auto;
-	bottom: 96px;
-	right: 14px;
-	z-index: 20;
+	box-shadow: 0 10px 30px rgba(0, 0, 0, .14);
+	display: none;
+	grid-template-columns: repeat(7, 1fr);
+	gap: 1px;
+	z-index: 25;
+}
+
+#emic.open {
+	display: grid !important;
 }
 
 #emic li {
-	display: inline-block;
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	list-style-type: none;
-	padding: 5px;
+	height: 34px;
+	padding: 0;
+	border-radius: 9px;
+	font-size: 21px;
+	line-height: 1;
 	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
 }
 
 #emic li:hover {
 	background: var(--bubble);
-	border-radius: 8px;
 }
 
 .chat-form {

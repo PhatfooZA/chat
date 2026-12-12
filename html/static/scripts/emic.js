@@ -24,109 +24,18 @@ var Emic = {
 	textarea: document.getElementById("form_input"),
 	emic_btn: document.getElementById("emic_btn"),
 
-	db: {
-		"grinning-face": "Grinning Face",
-		"grinning-face-with-smiling-eyes": "Grinning Face With Smiling Eyes",
-		"face-with-tears-of-joy": "Face With Tears of Joy",
-		"rolling-on-the-floor-laughing": "Rolling On The Floor Laughing",
-		"smiling-face-with-open-mouth": "Smiling Face With Open Mouth",
-		"smiling-face-with-open-mouth-and-smiling-eyes": "Smiling Face With Open Mouth and Smiling Eyes",
-		"smiling-face-with-open-mouth-and-cold-sweat": "Smiling Face With Open Mouth and Cold Sweat",
-		"smiling-face-with-open-mouth-and-tightly-closed-eyes": "Smiling Face With Open Mouth and Tightly-Closed Eyes",
-		"winking-face": "Winking Face",
-		"smiling-face-with-smiling-eyes": "Smiling Face With Smiling Eyes",
-		"face-savouring-delicious-food": "Face Savouring Delicious Food",
-		"smiling-face-with-sunglasses": "Smiling Face With Sunglasses",
-		"smiling-face-with-heart-shaped-eyes": "Smiling Face With Heart-Shaped Eyes",
-		"face-throwing-a-kiss": "Face Throwing a Kiss",
-		"kissing-face": "Kissing Face",
-		"kissing-face-with-smiling-eyes": "Kissing Face With Smiling Eyes",
-		"kissing-face-with-closed-eyes": "Kissing Face With Closed Eyes",
-		"white-smiling-face": "White Smiling Face",
-		"slightly-smiling-face": "Slightly Smiling Face",
-		"hugging-face": "Hugging Face",
-		"thinking-face": "Thinking Face",
-		"neutral-face": "Neutral Face",
-		"expressionless-face": "Expressionless Face",
-		"face-without-mouth": "Face Without Mouth",
-		"face-with-rolling-eyes": "Face With Rolling Eyes",
-		"smirking-face": "Smirking Face",
-		"persevering-face": "Persevering Face",
-		"disappointed-but-relieved-face": "Disappointed but Relieved Face",
-		"face-with-open-mouth": "Face With Open Mouth",
-		"zipper-mouth-face": "Zipper-Mouth Face",
-		"hushed-face": "Hushed Face",
-		"sleepy-face": "Sleepy Face",
-		"tired-face": "Tired Face",
-		"sleeping-face": "Sleeping Face",
-		"relieved-face": "Relieved Face",
-		"nerd-face": "Nerd Face",
-		"face-with-stuck-out-tongue": "Face With Stuck-Out Tongue",
-		"face-with-stuck-out-tongue-and-winking-eye": "Face With Stuck-Out Tongue and Winking Eye",
-		"face-with-stuck-out-tongue-and-tightly-closed-eyes": "Face With Stuck-Out Tongue and Tightly-Closed Eyes",
-		"drooling-face": "Drooling Face",
-		"unamused-face": "Unamused Face",
-		"face-with-cold-sweat": "Face With Cold Sweat",
-		"pensive-face": "Pensive Face",
-		"confused-face": "Confused Face",
-		"upside-down-face": "Upside-Down Face",
-		"money-mouth-face": "Money-Mouth Face",
-		"astonished-face": "Astonished Face",
-		"white-frowning-face": "White Frowning Face",
-		"slightly-frowning-face": "Slightly Frowning Face",
-		"confounded-face": "Confounded Face",
-		"disappointed-face": "Disappointed Face",
-		"worried-face": "Worried Face",
-		"face-with-look-of-triumph": "Face With Look of Triumph",
-		"crying-face": "Crying Face",
-		"loudly-crying-face": "Loudly Crying Face",
-		"frowning-face-with-open-mouth": "Frowning Face With Open Mouth",
-		"anguished-face": "Anguished Face",
-		"fearful-face": "Fearful Face",
-		"weary-face": "Weary Face",
-		"grimacing-face": "Grimacing Face",
-		"face-with-open-mouth-and-cold-sweat": "Face With Open Mouth and Cold Sweat",
-		"face-screaming-in-fear": "Face Screaming in Fear",
-		"flushed-face": "Flushed Face",
-		"dizzy-face": "Dizzy Face",
-		"pouting-face": "Pouting Face",
-		"angry-face": "Angry Face",
-		"smiling-face-with-halo": "Smiling Face With Halo",
-		"face-with-cowboy-hat": "Face With Cowboy Hat",
-		"clown-face": "Clown Face",
-		"lying-face": "Lying Face",
-		"face-with-medical-mask": "Face With Medical Mask",
-		"face-with-thermometer": "Face With Thermometer",
-		"face-with-head-bandage": "Face With Head-Bandage",
-		"nauseated-face": "Nauseated Face",
-		"sneezing-face": "Sneezing Face",
-		"smiling-face-with-horns": "Smiling Face With Horns",
-		"imp": "Imp",
-		"japanese-ogre": "Japanese Ogre",
-		"japanese-goblin": "Japanese Goblin",
-		"skull": "Skull",
-		"skull-and-crossbones": "Skull and Crossbones",
-		"ghost": "Ghost",
-		"extraterrestrial-alien": "Extraterrestrial Alien",
-		"alien-monster": "Alien Monster",
-		"robot-face": "Robot Face",
-		"pile-of-poo": "Pile of Poo",
-		"smiling-cat-face-with-open-mouth": "Smiling Cat Face With Open Mouth",
-		"grinning-cat-face-with-smiling-eyes": "Grinning Cat Face With Smiling Eyes",
-		"cat-face-with-tears-of-joy": "Cat Face With Tears of Joy",
-		"smiling-cat-face-with-heart-shaped-eyes": "Smiling Cat Face With Heart-Shaped Eyes",
-		"cat-face-with-wry-smile": "Cat Face With Wry Smile",
-		"kissing-cat-face-with-closed-eyes": "Kissing Cat Face With Closed Eyes",
-		"weary-cat-face": "Weary Cat Face",
-		"crying-cat-face": "Crying Cat Face",
-		"pouting-cat-face": "Pouting Cat Face",
-		"see-no-evil-monkey": "See-No-Evil Monkey",
-		"hear-no-evil-monkey": "Hear-No-Evil Monkey",
-		"speak-no-evil-monkey": "Speak-No-Evil Monkey",
-		"heavy-black-heart": "Heavy Black Heart",
-		"avocado": "Avocado",
-		"banana": "Banana"
-	},
+	list: [
+		"\u{1F600}", "\u{1F602}", "\u{1F923}", "\u{1F60A}", "\u{1F60D}", "\u{1F970}", "\u{1F618}",
+		"\u{1F60E}", "\u{1F929}", "\u{1F973}", "\u{1F605}", "\u{1F609}", "\u{1F642}", "\u{1F643}",
+		"\u{1F607}", "\u{1F914}", "\u{1F928}", "\u{1F62C}", "\u{1F634}", "\u{1F971}", "\u{1F622}",
+		"\u{1F62D}", "\u{1F624}", "\u{1F621}", "\u{1F92F}", "\u{1F631}", "\u{1F917}", "\u{1F92D}",
+		"\u{1FAE0}", "\u{1F60F}", "\u{1F644}", "\u{1F633}", "\u{1F60B}", "\u{1F924}", "\u{1F922}",
+		"\u{1F976}", "\u{1F44D}", "\u{1F44E}", "\u{1F44F}", "\u{1F64C}", "\u{1F64F}", "\u{1F91D}",
+		"\u{270C}\u{FE0F}", "\u{1F91E}", "\u{1F44A}", "\u{2764}\u{FE0F}", "\u{1F525}", "\u{1F4AF}",
+		"\u{2B50}", "\u{2728}", "\u{1F389}", "\u{1F4A9}", "\u{1F440}", "\u{1F494}", "\u{2615}",
+		"\u{1F37A}", "\u{1F355}", "\u{26BD}", "\u{1F3C9}", "\u{1F3CF}", "\u{1F3B8}", "\u{1F4F0}",
+		"\u{1F680}", "\u{1F1FF}\u{1F1E6}", "\u{1F1EC}\u{1F1E7}", "\u{1F1FA}\u{1F1F8}"
+	],
 
 	replace: function(str){
 		str = ' ' + str;
@@ -172,31 +81,48 @@ var Emic = {
 		return str;
 	},
 
+	toggle: function(){
+		var open = Emic.container.classList.toggle('open');
+		if(open) Emic.container.scrollTop = 0;
+	},
+
+	close: function(){
+		Emic.container.classList.remove('open');
+	},
+
 	init: function(){
-		for(var slug in Emic.db){
+		for(var i = 0; i < Emic.list.length; i++){
 			var obj = document.createElement('li');
-			obj.innerHTML = '<img src="static/emic/' + slug + '.png" width="28px" height="28px" style="vertical-align:middle;">';
-			obj.dataset.slug = slug;
+			obj.textContent = Emic.list[i];
 			obj.onclick = function(){
-				Emic.textarea.insertAtCaret(' *' + this.dataset.slug + '* ');
+				Emic.textarea.insertAtCaret(this.textContent);
 				Emic.textarea.focus();
+				if(typeof Chat !== 'undefined'){
+					Chat.typing.update();
+					Chat.updateCount();
+				}
 			};
 
-			Emic.container.onmousedown = function(e){
-				e.preventDefault();
-			};
 			Emic.container.appendChild(obj);
 		}
 
-		var toggle = Emic.container.style.display;
-		Emic.emic_btn.onclick = function(){
-			if(toggle == "none"){
-				Emic.container.style.display = "inline-block";
-				toggle = "block";
-			} else {
-				Emic.container.style.display = "none";
-				toggle = "none";
-			}
+		Emic.container.onmousedown = function(e){
+			e.preventDefault();
 		};
+
+		Emic.emic_btn.onclick = function(e){
+			e.stopPropagation();
+			Emic.toggle();
+		};
+
+		document.addEventListener('click', function(e){
+			if(!Emic.container.classList.contains('open')) return;
+			if(Emic.container.contains(e.target) || Emic.emic_btn.contains(e.target)) return;
+			Emic.close();
+		});
+
+		document.addEventListener('keydown', function(e){
+			if(e.key === 'Escape') Emic.close();
+		});
 	}
 };

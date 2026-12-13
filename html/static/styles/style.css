@@ -220,6 +220,16 @@ a:hover {
 	text-transform: uppercase;
 }
 
+/* A new message rises into place, once, and then sits still */
+@keyframes msg-in {
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+.msgs li.pop {
+	animation: msg-in .17s cubic-bezier(.2, .8, .3, 1) both;
+}
+
 .msgs li .writing .one,
 .msgs li .writing .two,
 .msgs li .writing .three {
@@ -269,6 +279,8 @@ a:hover {
 
 #emic.open {
 	display: grid !important;
+	animation: pop-in .14s cubic-bezier(.2, .8, .3, 1) both;
+	transform-origin: 0 100%;
 }
 
 #emic li {
@@ -284,10 +296,15 @@ a:hover {
 	cursor: pointer;
 	-webkit-user-select: none;
 	user-select: none;
+	transition: background .12s ease, transform .1s ease;
 }
 
 #emic li:hover {
 	background: var(--bubble);
+}
+
+#emic li:active {
+	transform: scale(.88);
 }
 
 .chat-form {
@@ -376,6 +393,28 @@ a:hover {
 	opacity: .85;
 }
 
+/* Press feedback on everything you can hit */
+#emic_btn,
+#attach-btn,
+#help-btn,
+#flag-btn,
+#exit-btn {
+	transition: border-color .15s ease, color .15s ease, transform .1s ease;
+}
+
+#send {
+	transition: opacity .15s ease, transform .1s ease;
+}
+
+#send:active,
+#emic_btn:active,
+#attach-btn:active,
+#help-btn:active,
+#flag-btn:active,
+#exit-btn:active {
+	transform: scale(.93);
+}
+
 #users {
 	order: 4;
 	flex: 1 1 auto;
@@ -406,6 +445,16 @@ a:hover {
 	content: "";
 }
 
+/* New messages pill drops in */
+#new-pill {
+	animation: pill-in .16s cubic-bezier(.2, .8, .3, 1) both;
+}
+
+@keyframes pill-in {
+	from { opacity: 0; transform: translate(-50%, 6px); }
+	to { opacity: 1; transform: translate(-50%, 0); }
+}
+
 /* Join panel */
 .join {
 	position: absolute;
@@ -416,6 +465,7 @@ a:hover {
 	align-items: center;
 	justify-content: center;
 	padding: 16px;
+	animation: fade-in .16s ease-out both;
 }
 
 .join[hidden] { display: none; }
@@ -431,6 +481,7 @@ a:hover {
 	padding: 16px;
 	background: var(--bg);
 	box-shadow: 0 10px 30px rgba(0, 0, 0, .10);
+	animation: card-in .18s cubic-bezier(.2, .8, .3, 1) both;
 }
 
 .join__label {
@@ -448,6 +499,7 @@ a:hover {
 	font-size: 15px;
 	background: var(--field);
 	color: var(--fg);
+	transition: border-color .15s ease, background .15s ease;
 }
 
 .join__input:focus {
@@ -467,6 +519,11 @@ a:hover {
 	letter-spacing: .08em;
 	text-transform: uppercase;
 	cursor: pointer;
+	transition: transform .1s ease, opacity .15s ease;
+}
+
+.join__go:active {
+	transform: scale(.97);
 }
 
 .join__err {
@@ -525,4 +582,52 @@ a:hover {
 
 @media only screen and (max-width: 600px) {
 	.msgs li > div > div:not(.message) { max-width: 78vw !important; }
+}
+
+/* Shared pop and fade used by the floating panels */
+@keyframes pop-in {
+	from { opacity: 0; transform: translateY(5px) scale(.97); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes fade-in {
+	from { opacity: 0; }
+	to { opacity: 1; }
+}
+
+@keyframes card-in {
+	from { opacity: 0; transform: translateY(8px) scale(.985); }
+	to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.msgs li.pop,
+	#emic.open,
+	#new-pill,
+	.join,
+	.join__card {
+		animation: none;
+	}
+
+	#send,
+	#emic_btn,
+	#attach-btn,
+	#help-btn,
+	#flag-btn,
+	#exit-btn,
+	#emic li,
+	.join__go {
+		transition: none;
+	}
+
+	#send:active,
+	#emic_btn:active,
+	#attach-btn:active,
+	#help-btn:active,
+	#flag-btn:active,
+	#exit-btn:active,
+	#emic li:active,
+	.join__go:active {
+		transform: none;
+	}
 }
